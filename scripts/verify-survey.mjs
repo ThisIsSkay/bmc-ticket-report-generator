@@ -51,7 +51,10 @@ try{
  assert.ok(await page.locator('#review').isHidden());
  await page.locator('#match').click();await page.locator('#review').waitFor({state:'visible'});
  assert.equal(await page.locator('#reviewRows tr').count(),3);assert.match(await page.locator('#counts').textContent(),/0 confirmed/);assert.match(await page.locator('#reviewRows tr').nth(2).textContent(),/Ambiguous/);
- const first=page.locator('#reviewRows tr').first();await first.locator('[data-action=confirm]').click();assert.match(await page.locator('#message').textContent(),/Choose a directory/);
+ const first=page.locator('#reviewRows tr').first();
+ // 2026-12-14: unique proposals arrive pre-selected; after Reset nothing is chosen and Confirm asks for a person.
+ assert.notEqual(await first.locator('[data-choice]').inputValue(),'');assert.equal(await page.locator('#reviewRows tr').nth(2).locator('[data-choice]').inputValue(),'','ambiguous rows are not pre-selected');
+ await first.locator('[data-action=reset]').click();await first.locator('[data-action=confirm]').click();assert.match(await page.locator('#message').textContent(),/Choose a directory/);
  await page.locator('#reviewRows tr').nth(1).locator('[data-search]').fill('jamie');await first.locator('[data-choice]').selectOption('0');assert.equal(await page.locator('#reviewRows tr').nth(1).locator('[data-search]').inputValue(),'jamie');await first.locator('[data-action=confirm]').click();assert.match(await page.locator('#confirmed').textContent(),/alex@example.com/);
  await page.locator('#reviewRows tr').nth(2).locator('[data-search]').fill('jamie');await page.locator('#reviewRows tr').nth(2).locator('[data-choice]').selectOption('1');await page.locator('#reviewRows tr').nth(2).locator('[data-action=confirm]').click();assert.match(await page.locator('#counts').textContent(),/2 confirmed/);
  await page.locator('#directory-name').selectOption('');assert.ok(await page.locator('#review').isHidden());await page.locator('#directory-name').selectOption('Name');await page.locator('#match').click();await page.locator('#review').waitFor({state:'visible'});assert.match(await page.locator('#counts').textContent(),/0 confirmed/);

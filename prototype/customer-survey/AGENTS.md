@@ -4,9 +4,11 @@ Read HANDOFF.md and README.md. Owner rules (2026-11-26): the survey covers ticke
 with status exactly Resolved whose Resolved date is the chosen day (default: latest),
 restricted to explicitly ticked EUC Assigned Group values (2026-12-14); the output is ONE unsent Outlook
 draft (.eml or Classic Outlook .ps1) with confirmed recipients in BCC only. Never
-send, never put customers in To or Cc, no automatic confirmation, no cooldown or
-other eligibility rules without a new owner instruction. Every recipient requires
-explicit per-ticket confirmation.
+send, never put customers in To or Cc, no cooldown or other eligibility rules
+without a new owner instruction. Matching uses the name only. A 'Unique proposal'
+arrives with its person pre-selected but not confirmed; it is confirmed per row or
+with the owner-approved 'Confirm all unique proposals' button (asks first, skips
+duplicate ticket IDs). Every other row needs an explicit per-row decision.
 Use fictional fixtures only. Never commit customer exports, directory data or
 stakeholder names. Render source fields as text or HTML-escaped strings.
 Keep source data and decisions in tab memory; do not add tracking or external APIs.

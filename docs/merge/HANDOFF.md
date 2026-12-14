@@ -2,6 +2,12 @@ BATON: Owner — phone layouts for all three /app/ sections published to main on
 
 # Unified app merge — handoff
 
+## Survey: pre-selected unique proposals, Confirm all — 2026-12-14 (Claude)
+
+Owner choice after testing real files: unique proposals arrive pre-selected and a
+"Confirm all unique proposals" button confirms them after asking. See
+prototype/customer-survey/HANDOFF.md.
+
 ## WhatsApp and Email sections on phones — 2026-12-14 (Claude)
 
 Owner (screenshots from a phone): the WhatsApp and Email tabs were not optimised.

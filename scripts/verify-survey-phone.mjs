@@ -74,7 +74,12 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  // confirm Alex (unique), Jamie (reordered name), Chris (pick the second)
  const confirm=async(i,pick)=>{const row=S.locator('#reviewRows tr').nth(i);await row.locator('[data-choice]').selectOption(pick);await row.locator('[data-action=confirm]').tap();};
  const rows=await S.locator('#reviewRows tr').count();check(rows===5,`${name}: 5 review cards (${rows})`);
- await confirm(0,{index:1});await confirm(1,{index:1});await confirm(2,{index:2});
+ const chosen=await S.locator('#reviewRows [data-choice]').evaluateAll(sel=>sel.map(s=>s.value!==''));
+ check(JSON.stringify(chosen)==='[true,true,false,false,false]',`${name}: only the 2 unique proposals arrive pre-selected (${JSON.stringify(chosen)})`);
+ check(/\(2\)$/.test(await S.locator('#confirmUnique').innerText()),`${name}: Confirm all shows 2 (${await S.locator('#confirmUnique').innerText()})`);
+ await S.locator('#confirmUnique').tap();
+ check(/2 confirmed/.test(await S.locator('#counts').innerText())&&await S.locator('#confirmUnique').isDisabled(),`${name}: Confirm all confirmed the 2 unique proposals only`);
+ await confirm(2,{index:2});
  check(/3 confirmed/.test(await S.locator('#counts').innerText()),`${name}: ${await S.locator('#counts').innerText()}`);
  await S.locator('#draftLink').tap();await S.locator('#draftLink').fill('https://forms.example.com/survey');
  if(OUT)await S.locator('#draft').scrollIntoViewIfNeeded();if(OUT)await p.screenshot({path:`${OUT}/pf-${name}-3-draft.png`});

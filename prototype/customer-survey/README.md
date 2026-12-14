@@ -30,8 +30,11 @@ To start from a blank file, choose **Download CSV template** (headers
    value, so the display format does not matter; for CSV dates such as 03/04/2026
    the page asks whether they are day-first or month-first unless the file shows it.
    Changing the day, groups or date order clears matches and decisions.
-4. Find matches. Unique proposal is not identity verification. No candidate is
-   preselected and no record is confirmed automatically.
+4. Find matches. A **Unique proposal** (the name matches exactly one directory person)
+   arrives with that person pre-selected but not confirmed; **Confirm all unique
+   proposals** confirms them in one step after asking (rows with a duplicate ticket ID
+   are left for you). Everything else is chosen and confirmed per row. A unique
+   proposal is not identity verification: check the list in step 5.
 5. Review explanations, duplicate/conflict warnings and supporting details. Search
    the whole directory manually if the top five suggestions are unsuitable.
    Search shows up to 20 results; refine the search when necessary.

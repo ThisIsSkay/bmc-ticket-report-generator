@@ -1,5 +1,16 @@
 # Customer Survey handoff
 
+## Pre-selected unique proposals and Confirm all — 2026-12-14 (Claude)
+
+Owner (testing real files): "how come it doesn't match?" It did: every row was a
+Unique proposal, but nothing was pre-selected, so each needed a pick and a
+Confirm. Owner chose: pre-select unique proposals and add "Confirm all unique
+proposals" (count in the label, asks first, skips duplicate ticket IDs and rows
+already decided). Ambiguous, suggestion, review and no-match rows are unchanged.
+Checked locally on the owner's files (counts only; files not stored or
+committed). Tests: verify-survey (pre-selection, Reset then Confirm asks for a
+person), verify-survey-phone (only unique rows pre-selected, Confirm all = 2).
+
 ## Phones and name-only matching — 2026-12-14 (Claude)
 
 Owner: optimise for phones; match by name only; the directory has two columns,
