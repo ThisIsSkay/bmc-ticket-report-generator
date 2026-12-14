@@ -1,5 +1,24 @@
 # Customer Survey handoff
 
+## Phones and name-only matching — 2026-12-14 (Claude)
+
+Owner: optimise for phones; match by name only; the directory has two columns,
+Name and Email.
+- Name only: `fields.directory` is Name and Email; the BMC Customer Company and
+  Department are no longer mapped (lib/match.mjs unchanged: missing fields are
+  empty, so no company/department evidence). Template CSV and fictional
+  directory are two columns; the review shows the chosen person's email.
+- Phones (≤760px): both panels have a big Choose button and accept drops
+  (the BMC panel is now a drop zone too); encoding, worksheet, header row and
+  columns fold into "File settings and columns" (open when a required column
+  is missing or the sheet cannot be read, always open on wide screens);
+  44px targets, 16px fields, full-width actions; review rows become cards
+  with labelled parts and a 2×2 decision grid. Dark-mode overrides in
+  src/unified/embed-theme.css.
+- Tests: new `npm run verify:survey-phone` (390px light, 360px dark, by
+  touch); verify-survey and verify-unified updated for two columns and the
+  BMC drop zone.
+
 ## Bug check of the survey in /app/ — 2026-12-14 (Claude)
 
 - Fixed: a rejected file (wrong type, locked/broken .xlsx, too large, CSV that

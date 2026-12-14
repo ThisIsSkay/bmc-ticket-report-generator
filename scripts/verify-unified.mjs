@@ -195,7 +195,8 @@ try {
     await sf.waitForFunction(() => window.__bmcDropGuard === true);
     const drop = (selector) => sf.evaluate((sel) => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'fictional.csv', { type: 'text/csv' })); const el = document.querySelector(sel); const over = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }); const drop = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }); el.dispatchEvent(over); el.dispatchEvent(drop); return [over.defaultPrevented, drop.defaultPrevented]; }, selector);
     assert.deepEqual(await drop('main'), [true, true], 'drop on the page is ignored');
-    assert.deepEqual(await drop('#ticketFile'), [false, false], 'drop on a file input keeps the browser default');
+    // 2026-12-14: the BMC export panel is a drop zone too, so the survey page takes that drop.
+    assert.deepEqual(await drop('#tickets'), [true, true], 'drop on the BMC panel is handled by the survey page');
     const top = await dp.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'fictional.csv')); const e = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }); document.querySelector('.tool-bar').dispatchEvent(e); return e.defaultPrevented; });
     assert.equal(top, true, 'drop on the tool bar is ignored');
     await dctx.close();

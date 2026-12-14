@@ -15,7 +15,50 @@
 .directory-heading h2{margin-bottom:0}
 .directory-heading a{color:inherit;font-weight:600;text-underline-offset:3px}
 
-.directory-drop{border:2px dashed #8596aa;border-radius:8px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
-.directory-drop p{margin:6px 0 0;font-weight:600}
-#directory.dragging .directory-drop{border-color:currentColor;background:rgba(97,157,225,.15)}
-#directoryFile[hidden]{display:none}
+.drop-zone{border:2px dashed #8596aa;border-radius:8px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+.drop-zone p{margin:6px 0 0;font-weight:600}
+#tickets.dragging .drop-zone,#directory.dragging .drop-zone{border-color:currentColor;background:rgba(97,157,225,.15)}
+#ticketFile[hidden],#directoryFile[hidden]{display:none}
+.settings{margin:12px 0 0;border:1px solid #d7e0eb;border-radius:6px;padding:0 12px}
+.settings>summary{cursor:pointer;padding:10px 0;font-weight:600}
+.settings[open]>summary{border-bottom:1px solid #d7e0eb;margin-bottom:4px}
+.settings-state{font-weight:400;color:#526479}
+.settings-state.missing{color:#a02626;font-weight:600}
+
+/* Phones (owner, 2026-12-14): big tap targets, 16px fields (no iOS zoom on focus),
+   full-width actions and one card per ticket in the review. */
+@media(max-width:760px){
+ main{padding:10px}
+ header{gap:10px}
+ header p{margin:4px 0 0;font-size:14px}
+ h1{font-size:22px;margin-top:4px}
+ h2{font-size:18px;margin:4px 0 10px}
+ #clear{flex:none;min-height:44px}
+ .notice{font-size:13.5px;padding:10px 12px}
+ section{padding:14px;margin:14px 0}
+ .imports{gap:14px}
+ input,select,textarea{font-size:16px}
+ input:not([type=checkbox]):not([type=radio]),select{min-height:44px}
+ button{min-height:44px}
+ .drop-zone{padding:12px}
+ .drop-zone span{display:none}
+ .drop-zone button,#ticketSample,#directorySample,#match,.actions button,#forgetSettings{width:100%;margin:6px 0}
+ .settings>summary{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:0 4px}
+ .checks label{min-height:44px;align-items:center;margin:0}
+ .checks input{width:22px;height:22px}
+ .map-hint{font-size:14px}
+ #review .scroll{overflow:visible}
+ #review table,#review tbody,#review tr,#review td{display:block;width:100%}
+ #review thead{display:none}
+ #review tr{border:1px solid #d7e0eb;border-radius:8px;margin:0 0 12px}
+ #review td{min-width:0;border:0;border-top:1px solid #e6ecf3;padding:10px 12px}
+ #review td:first-child{border-top:0}
+ #review td::before{display:block;font-size:12px;font-weight:700;color:#526479;margin-bottom:4px}
+ #review td:nth-child(2)::before{content:"Matching evidence"}
+ #review td:nth-child(3)::before{content:"Recipient"}
+ #review td:nth-child(4)::before{content:"Decision";grid-column:1/-1;margin:0}
+ #review td:nth-child(4){display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #review td:nth-child(4) button{margin:0;width:100%;font-size:14px;line-height:1.25}
+ nav{justify-content:space-between}
+ nav button{flex:1}
+}

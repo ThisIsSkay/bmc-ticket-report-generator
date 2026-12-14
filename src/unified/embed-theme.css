@@ -110,6 +110,10 @@ html.bmc-embedded-survey .error { color: var(--danger-ink); }
 html.bmc-embedded-survey th, html.bmc-embedded-survey td { border-color: var(--app-line); }
 html.bmc-embedded-survey th { background: var(--app-table-head); color: var(--app-secondary-text); }
 html.bmc-embedded-survey small { color: var(--app-ink-soft); }
+html.bmc-embedded-survey .settings, html.bmc-embedded-survey .settings[open] > summary,
+html.bmc-embedded-survey #review tr, html.bmc-embedded-survey #review td { border-color: var(--app-line); }
+html.bmc-embedded-survey .settings-state, html.bmc-embedded-survey #review td::before { color: var(--app-ink-soft); }
+html.bmc-embedded-survey .settings-state.missing { color: var(--danger-ink); }
 html.bmc-embedded-survey .hint { color: var(--app-ink-soft); }
 html.bmc-embedded-survey .checks, html.bmc-embedded-survey #draft { border-color: var(--app-line); }
 /* Links to the separate pages would open a page inside the frame; the tool bar replaces them. */

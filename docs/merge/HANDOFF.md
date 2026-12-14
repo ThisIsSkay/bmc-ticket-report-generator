@@ -2,6 +2,14 @@ BATON: Owner — survey bug-check fixes published to main on 2026-12-14 (standin
 
 # Unified app merge — handoff
 
+## Customer Survey on phones, name-only matching — 2026-12-14 (Claude)
+
+Owner: optimise the survey for phones; match by name only with a two-column
+Name, Email directory. Details in prototype/customer-survey/HANDOFF.md.
+New check `npm run verify:survey-phone`; verify-survey and verify-unified
+updated (two-column template; the BMC panel now takes drops). Goldens
+unchanged (the survey golden covers the libraries, which did not change).
+
 ## Customer Survey bug check in /app/ — 2026-12-14 (Claude)
 
 Owner asked for a bug check of the survey inside the unified app only.

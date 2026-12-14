@@ -4,8 +4,8 @@ import {isEucGroup,prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabe
 import {uniqueRecipients,draftProblem,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
 import {loadSettings,saveSettings,forgetSettings} from './lib/settings.mjs';
 const $=id=>document.getElementById(id),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],company:['Customer Company','Company','Organization'],department:['Department'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],email:['Email','Email Address','Mail'],company:['Company','Organization'],department:['Department'],alias:['Aliases','Alias','Preferred Name']}};
-const labels={name:'Name (required)',email:'Email (required)',ticket:'Ticket ID (optional)',company:'Company / organisation (optional)',department:'Department (optional)',status:'Ticket status (required for the survey)',resolved:'Resolved date (required for the survey)',group:'Assigned group (required for EUC)',alias:'Explicit aliases, separated by ; or | (optional)'};
+const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],email:['Email','Email Address','Mail']}};
+const labels={name:'Name (required)',email:'Email (required)',ticket:'Ticket ID (optional)',status:'Ticket status (required for the survey)',resolved:'Resolved date (required for the survey)',group:'Assigned group (required for EUC)'};
 let sources={},results=[],entries=[],decisions=new Map(),chosen=new Map(),searches=new Map(),rawSources={},generation=0,activeWorker=null,cancelMatching=null,page=0,versions={ticket:0,directory:0};
 // Only draft text, group ticks and date order are remembered (lib/settings.mjs); never ticket or customer data.
 const store=(()=>{try{return window.localStorage}catch{return null}})();
@@ -14,7 +14,20 @@ const remember=()=>saveSettings(store,settings);
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}
 function invalidate(){generation++;if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);}
 function mapping(kind){return Object.fromEntries(Object.keys(fields[kind]).map(key=>[key,$(`${kind}-${key}`).value]));}
-function setTable(kind){invalidate();const source=sources[kind];if(!source)return;try{source.table=tableFromRows(source.sheets[$(kind+'Sheet').value],Number($(kind+'Header').value)-1);$(kind+'Map').innerHTML=Object.entries(fields[kind]).map(([key,aliases])=>{const selected=source.table.headers.find(h=>aliases.some(a=>exact(a)===exact(h)))||'';return `<label>${escape(labels[key])}<select id="${kind}-${key}"><option value="">Choose column</option>${source.table.headers.map(h=>`<option ${h===selected?'selected':''} value="${escape(h)}">${escape(h)}</option>`).join('')}</select></label>`;}).join('');$(kind+'Info').textContent=`${source.name} · ${source.table.rows.length} rows`;if(source.table.rows.length>100000)throw Error('Maximum 100,000 rows per file. Narrow the export.');message('Check column mappings, then find matches.');}catch(e){source.table=null;$(kind+'Map').replaceChildren();$(kind+'Info').textContent=source.name+' — '+e.message+' Check the worksheet and header row.';message(e.message,true);}invalidate();if(kind==='ticket')refreshScope(true);}
+// File settings and column choices fold away on phones. They open when a required column
+// is missing or the file cannot be read, and always on wide screens.
+const REQUIRED={ticket:['name','status','resolved','group'],directory:['name','email']};
+const wide=()=>matchMedia('(min-width: 761px)').matches;
+function syncSettings(kind,fresh=false){
+ const details=$(kind+'Settings'),state=$(kind+'SettingsState');
+ if(!sources[kind]){state.textContent='';state.className='settings-state';details.open=wide();return;}
+ if(!sources[kind].table){state.textContent=' · cannot read this sheet';state.className='settings-state missing';details.open=true;return;}
+ const missing=REQUIRED[kind].filter(key=>!$(`${kind}-${key}`)?.value);
+ state.textContent=missing.length?` · choose ${missing.length} required column${missing.length===1?'':'s'}`:' · required columns found';
+ state.className='settings-state'+(missing.length?' missing':'');
+ if(missing.length)details.open=true;else if(fresh)details.open=wide();
+}
+function setTable(kind){invalidate();const source=sources[kind];if(!source)return;try{source.table=tableFromRows(source.sheets[$(kind+'Sheet').value],Number($(kind+'Header').value)-1);$(kind+'Map').innerHTML=Object.entries(fields[kind]).map(([key,aliases])=>{const selected=source.table.headers.find(h=>aliases.some(a=>exact(a)===exact(h)))||'';return `<label>${escape(labels[key])}<select id="${kind}-${key}"><option value="">Choose column</option>${source.table.headers.map(h=>`<option ${h===selected?'selected':''} value="${escape(h)}">${escape(h)}</option>`).join('')}</select></label>`;}).join('');$(kind+'Info').textContent=`${source.name} · ${source.table.rows.length} rows`;if(source.table.rows.length>100000)throw Error('Maximum 100,000 rows per file. Narrow the export.');message('Check column mappings, then find matches.');}catch(e){source.table=null;$(kind+'Map').replaceChildren();$(kind+'Info').textContent=source.name+' — '+e.message+' Check the worksheet and header row.';message(e.message,true);}invalidate();syncSettings(kind);if(kind==='ticket')refreshScope(true);}
 function load(kind,name,sheets,raw=null){sources[kind]={name,sheets,raw};$(kind+'Sheet').innerHTML=Object.keys(sheets).map(s=>`<option value="${escape(s)}">${escape(s)}</option>`).join('');$(kind+'Sheet').value=Object.keys(sheets).find(name=>sheets[name].filter(row=>row.some(v=>String(v??'').trim())).length>1&&sheets[name].some(row=>row.filter(v=>String(v??'').trim()).length>=2))||Object.keys(sheets).find(name=>sheets[name].some(row=>row.some(v=>String(v??'').trim())))||Object.keys(sheets)[0];$(kind+'Sheet').disabled=Object.keys(sheets).length<2;$(kind+'Header').value='1';
  if(kind==='directory'&&/\.(xlsx|xlxs)$/i.test(name)){
   // Skip cover sheets and title rows when both directory headings are clear.
@@ -26,7 +39,7 @@ function load(kind,name,sheets,raw=null){sources[kind]={name,sheets,raw};$(kind+
    if(index>=0&&index+1<rows.length){$('directorySheet').value=sheet;$('directoryHeader').value=String(index+1);break;}
   }
  }
- setTable(kind);}
+ setTable(kind);syncSettings(kind,true);}
 async function importFile(kind,file){
  // Nothing is replaced until the new file has been read and accepted: a rejected file
  // keeps the current one, its column mapping, the review and every decision.
@@ -63,21 +76,22 @@ async function importFile(kind,file){
   message(e.message+still(),true);
  }
 }
-$('chooseDirectory').onclick=()=>$('directoryFile').click();
-const directoryPanel=$('directory');
-directoryPanel.addEventListener('dragover',event=>{
- if(!event.dataTransfer?.types.includes('Files'))return;
- event.preventDefault();event.dataTransfer.dropEffect='copy';directoryPanel.classList.add('dragging');
-});
-directoryPanel.addEventListener('dragleave',event=>{
- if(!directoryPanel.contains(event.relatedTarget))directoryPanel.classList.remove('dragging');
-});
-directoryPanel.addEventListener('drop',event=>{
- event.preventDefault();directoryPanel.classList.remove('dragging');
- const files=event.dataTransfer.files;
- if(files.length!==1){message('Drop one directory file at a time.',true);$('directoryInfo').textContent='Drop one directory file at a time. '+(sources.directory?.name?'Still using '+sources.directory.name:'No file loaded.');return;}
- importFile('directory',files[0]);
-});
+const PANELS={ticket:{panel:'tickets',button:'chooseTicket',one:'Drop one BMC export at a time.'},directory:{panel:'directory',button:'chooseDirectory',one:'Drop one directory file at a time.'}};
+for(const [kind,{panel:id,button,one}] of Object.entries(PANELS)){
+ const panel=$(id);
+ $(button).onclick=()=>$(kind+'File').click();
+ panel.addEventListener('dragover',event=>{
+  if(!event.dataTransfer?.types.includes('Files'))return;
+  event.preventDefault();event.dataTransfer.dropEffect='copy';panel.classList.add('dragging');
+ });
+ panel.addEventListener('dragleave',event=>{if(!panel.contains(event.relatedTarget))panel.classList.remove('dragging');});
+ panel.addEventListener('drop',event=>{
+  event.preventDefault();panel.classList.remove('dragging');
+  const files=event.dataTransfer.files;
+  if(files.length!==1){message(one,true);$(kind+'Info').textContent=one+' '+(sources[kind]?.name?'Still using '+sources[kind].name:'No file loaded.');return;}
+  importFile(kind,files[0]);
+ });
+}
 for(const kind of ['ticket','directory']){
  $(kind+'File').addEventListener('change',event=>{
   const file=event.target.files[0];if(!file)return;
@@ -88,28 +102,28 @@ for(const kind of ['ticket','directory']){
   // Decode first; a failed retry keeps whatever is loaded now.
   try{sheets={CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))};}catch(e){const still=sources[kind]?.name?' Still using '+sources[kind].name+'.':'';$(kind+'Info').textContent=raw.name+' — '+e.message+still;message(e.message+still,true);return;}
   delete sources[kind];invalidate();load(kind,raw.name,sheets);});
- $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();if(kind==='ticket')refreshScope(true);message('Mapping changed. Run matching again; previous decisions were cleared.');});
+ $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();syncSettings(kind);if(kind==='ticket')refreshScope(true);message('Mapping changed. Run matching again; previous decisions were cleared.');});
 }
 $('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','NCC_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','NCCS_EUC'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','NCC_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','NCC_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','NCC_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};
-$('directorySample').onclick=()=>{versions.directory++;delete rawSources.directory;load('directory','Fictional directory',{Sample:[['Name','Email','Company','Department'],['Alex Example','alex@example.com','Example Company','Support'],['Jamie Example','jamie@example.com','Example Company','Finance'],['Chris Example','chris.one@example.com','Example Company','Support'],['Chris Example','chris.two@example.com','Example Company','Finance']]});};
+$('directorySample').onclick=()=>{versions.directory++;delete rawSources.directory;load('directory','Fictional directory',{Sample:[['Name','Email'],['Alex Example','alex@example.com'],['Jamie Example','jamie@example.com'],['Chris Example','chris.one@example.com'],['Chris Example','chris.two@example.com']]});};
 $('match').onclick=async()=>{let runId;try{invalidate();runId=generation;const tm=mapping('ticket'),dm=mapping('directory');if(!tm.name||!dm.name||!dm.email)throw Error('Map requester name, directory name and directory email first.');if(dm.name===dm.email)throw Error('Name and email must use different columns.');const groups=activeGroups(),problem=scopeProblem(scope.prep||{ready:false,reason:'Load a BMC export first.'},scope.day,groups);if(problem)throw Error(problem);const table=sources.ticket.table,picked=scopedIndexes(scope.prep,scope.day,groups),byIndex=new Map(scope.prep.tickets.map(t=>[t.index,t]));scope.meta=picked.map(i=>byIndex.get(i));const data=directory(sources.directory.table.rows,dm);entries=data.entries;const requests=requestsFromRows(picked.map(i=>table.rows[i]),tm,picked.map(i=>table.rowNumbers[i]));message(`Matching ${requests.length} ticket rows resolved on ${scope.day} against ${entries.length} directory records… You can clear or replace files to cancel.`);$('match').disabled=true;results=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('./lib/worker.mjs',import.meta.url),{type:'module'});activeWorker=worker;cancelMatching=()=>reject(Error('Matching cancelled.'));worker.onmessage=event=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;if(event.data.error)reject(Error(event.data.error));else resolve(event.data.results);};worker.onerror=()=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;reject(Error('Matching worker failed. Narrow the files and try again.'));};worker.postMessage({requests,entries});});if(runId!==generation)return;$('validation').hidden=false;$('validationSummary').textContent=`${entries.length} directory records; ${data.duplicates} identical duplicate rows merged; ${data.invalid} invalid records cannot be confirmed.`;$('validationRows').innerHTML=entries.filter(e=>e.warnings.length).slice(0,100).map(e=>`<p>${escape(e.name)} — ${escape(e.email)}: ${escape(e.warnings.join('; '))}</p>`).join('')+(entries.filter(e=>e.warnings.length).length>100?'<p>First 100 warnings shown. Correct the directory and re-upload.</p>':'');$('review').hidden=false;message('Review every recipient before confirming. No one has been automatically confirmed.');render();}catch(e){if(runId===generation)message(e.message,true);}finally{if(runId===generation)$('match').disabled=false;}};
 function candidateOptions(r,query=''){
  const selected=chosen.get(r.id);const candidates=query?entries.filter(e=>exact(`${e.name} ${e.email} ${e.company} ${e.department}`).includes(exact(query))).slice(0,20):r.candidates.slice(0,5).map(c=>c.entry);if(selected!==undefined&&!candidates.some(e=>e.id===selected))candidates.push(entries[selected]);
  return '<option value="">Choose a recipient</option>'+candidates.map(e=>`<option value="${e.id}" ${selected===e.id?'selected':''}>${escape(e.name)} — ${escape(e.email)}${e.valid?'':' (invalid)'}</option>`).join('');
 }
 function render(){const filter=$('filter').value,visible=results.filter(r=>filter==='All'||(decisions.get(r.id)?.status||r.status)===filter);const pages=Math.max(1,Math.ceil(visible.length/30));page=Math.min(page,pages-1);$('counts').textContent=`${results.length} ticket rows · ${[...decisions.values()].filter(d=>d.status==='Confirmed').length} confirmed · ${visible.length} shown by filter`;
- $('reviewRows').innerHTML=visible.slice(page*30,page*30+30).map(r=>{const decision=decisions.get(r.id);return `<tr data-id="${r.id}"><td><strong>${escape(r.ticket)}</strong><small>Source row ${r.sourceRow}</small><br>${escape(r.name||'(blank requester)')}<small>${escape([r.company,r.department,r.status,scope.meta[r.id]?.day&&'Resolved '+scope.meta[r.id].day,scope.meta[r.id]?.group].filter(Boolean).join(' · '))}</small>${r.duplicateTicket?'<strong class="error">Duplicate ticket ID: verify this source row</strong>':''}</td><td>${escape(decision?.status||r.status)}<small>${escape(r.reverseWarning||'')}</small>${r.candidates.slice(0,5).map(c=>`<p>${escape(c.entry.name)}<small>${escape(c.reason)}${c.contradictions.length?' · Different '+escape(c.contradictions.join(', ')):''} ${escape(c.entry.warnings.join('; '))}</small></p>`).join('')}${r.candidates.length>5?'<small>More candidates exist. Search the directory below.</small>':''}</td><td><label>Search all directory records<input data-search aria-label="Search directory for ${escape(r.ticket)}" placeholder="Name, email or department" value="${escape(searches.get(r.id)||'')}"></label><label>Recipient<select data-choice>${candidateOptions(r,searches.get(r.id)||'')}</select></label><small data-evidence></small></td><td><button data-action="confirm">Confirm selected person</button><button data-action="exclude">Exclude ticket</button><button data-action="none">No suitable match</button><button data-action="reset">Reset decision</button></td></tr>`;}).join('');
+ $('reviewRows').innerHTML=visible.slice(page*30,page*30+30).map(r=>{const decision=decisions.get(r.id);return `<tr data-id="${r.id}"><td><strong>${escape(r.ticket)}</strong><small>Source row ${r.sourceRow}</small><br>${escape(r.name||'(blank requester)')}<small>${escape([r.company,r.department,r.status,scope.meta[r.id]?.day&&'Resolved '+scope.meta[r.id].day,scope.meta[r.id]?.group].filter(Boolean).join(' · '))}</small>${r.duplicateTicket?'<strong class="error">Duplicate ticket ID: verify this source row</strong>':''}</td><td>${escape(decision?.status||r.status)}<small>${escape(r.reverseWarning||'')}</small>${r.candidates.slice(0,5).map(c=>`<p>${escape(c.entry.name)}<small>${escape(c.reason)}${c.contradictions.length?' · Different '+escape(c.contradictions.join(', ')):''} ${escape(c.entry.warnings.join('; '))}</small></p>`).join('')}${r.candidates.length>5?'<small>More candidates exist. Search the directory below.</small>':''}</td><td><label>Search all directory records<input data-search aria-label="Search directory for ${escape(r.ticket)}" placeholder="Name or email" value="${escape(searches.get(r.id)||'')}"></label><label>Recipient<select data-choice>${candidateOptions(r,searches.get(r.id)||'')}</select></label><small data-evidence></small></td><td><button data-action="confirm">Confirm selected person</button><button data-action="exclude">Exclude ticket</button><button data-action="none">No suitable match</button><button data-action="reset">Reset decision</button></td></tr>`;}).join('');
  for(const tr of $('reviewRows').rows)showEvidence(tr);
  $('page').textContent=`Page ${page+1} of ${pages}`;$('previous').disabled=page===0;$('next').disabled=page+1>=pages;
  const confirmed=results.filter(r=>decisions.get(r.id)?.status==='Confirmed');$('preview').hidden=!confirmed.length;$('confirmed').innerHTML=confirmed.map(r=>{const e=entries[decisions.get(r.id).entryId];return `<p>${escape(r.ticket)} — ${escape(r.name)} → ${escape(e.name)} &lt;${escape(e.email)}&gt;</p>`;}).join('');
  renderDraftStatus();
 }
-function showEvidence(tr){const entry=entries[chosen.get(Number(tr.dataset.id))];tr.querySelector('[data-evidence]').textContent=entry?[entry.company,entry.department,...entry.warnings].filter(Boolean).join(' · '):'No recipient selected.';}
+function showEvidence(tr){const entry=entries[chosen.get(Number(tr.dataset.id))];tr.querySelector('[data-evidence]').textContent=entry?[entry.email,...entry.warnings].filter(Boolean).join(' · '):'No recipient selected.';}
 $('reviewRows').addEventListener('input',event=>{if(!event.target.matches('[data-search]'))return;const tr=event.target.closest('tr'),r=results.find(r=>r.id===Number(tr.dataset.id));searches.set(r.id,event.target.value);tr.querySelector('[data-choice]').innerHTML=candidateOptions(r,event.target.value);});
 $('reviewRows').addEventListener('change',event=>{if(!event.target.matches('[data-choice]'))return;const tr=event.target.closest('tr'),id=Number(tr.dataset.id);if(event.target.value==='')chosen.delete(id);else chosen.set(id,Number(event.target.value));decisions.delete(id);render();});
 $('reviewRows').addEventListener('click',event=>{const action=event.target.dataset.action;if(!action)return;const id=Number(event.target.closest('tr').dataset.id);if(action==='confirm'){const entry=entries[chosen.get(id)];if(!entry?.valid){message('Choose a directory record with a valid single email address.',true);return;}decisions.set(id,{status:'Confirmed',entryId:entry.id});}else if(action==='reset'){decisions.delete(id);chosen.delete(id);}else decisions.set(id,{status:action==='exclude'?'Excluded':'No suitable match'});message('Decision updated for this ticket row only.');render();});
 $('filter').onchange=()=>{page=0;render();};$('previous').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
-$('clear').onclick=()=>{for(const kind of ['ticket','directory']){versions[kind]++;$(kind+'File').value='';$(kind+'Encoding').value='auto';$(kind+'Sheet').replaceChildren();$(kind+'Sheet').disabled=true;$(kind+'Header').value='1';$(kind+'Map').replaceChildren();$(kind+'Info').textContent='No file loaded.';}sources={};rawSources={};invalidate();refreshScope(false);message('All uploaded data and decisions cleared.');};
+$('clear').onclick=()=>{for(const kind of ['ticket','directory']){versions[kind]++;$(kind+'File').value='';$(kind+'Encoding').value='auto';$(kind+'Sheet').replaceChildren();$(kind+'Sheet').disabled=true;$(kind+'Header').value='1';$(kind+'Map').replaceChildren();$(kind+'Info').textContent='No file loaded.';}sources={};rawSources={};invalidate();syncSettings('ticket');syncSettings('directory');refreshScope(false);message('All uploaded data and decisions cleared.');};
 
 // ---- Survey scope: status Resolved, Resolved date on the chosen day, ticked Assigned Groups ----
 function activeGroups(){
@@ -170,3 +184,4 @@ function downloadDraft(kind){
 $('downloadEml').onclick=()=>downloadDraft('eml');$('downloadPs1').onclick=()=>downloadDraft('ps1');
 $('forgetSettings').onclick=()=>{const before=JSON.stringify([settings.groups,settings.dateOrder]);forgetSettings(store);settings=loadSettings(null);fillDraft();if(JSON.stringify([settings.groups,settings.dateOrder])!==before){invalidate();refreshScope(true);}draftNotice('Saved survey settings forgotten; defaults restored.');};
 fillDraft();
+syncSettings('ticket');syncSettings('directory');
