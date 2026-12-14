@@ -27,6 +27,25 @@ export function DashboardScreen({
   teamMapping: TeamMapping
 }) {
   const reportRef = useRef<HTMLDivElement | null>(null)
+  // Phones: scale the 1800×950 preview to the screen width. Only the wrapper is
+  // transformed; the canvas itself (what is exported) keeps its size and styles.
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [fit, setFit] = useState<number | null>(null)
+  useEffect(() => {
+    const box = scrollRef.current
+    if (!box) return
+    const update = () => {
+      const canvas = reportRef.current
+      const narrow = window.matchMedia('(max-width: 760px)').matches
+      const width = canvas?.offsetWidth || 1800
+      setFit(narrow && box.clientWidth > 0 && box.clientWidth < width ? box.clientWidth / width : null)
+    }
+    update()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(box)
+    window.addEventListener('resize', update)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', update) }
+  }, [])
   const [generatedAt, setGeneratedAt] = useState(new Date())
   const [now, setNow] = useState(new Date())
   const [busy, setBusy] = useState('')
@@ -114,8 +133,12 @@ export function DashboardScreen({
       {(busy || message) && <div className="dashboard-message">{busy ? `${busy}…` : message}</div>}
 
       <div className="report-frame">
-        <div className="report-scroll">
+        <div className="report-scroll" ref={scrollRef}>
+          <div className="report-fit" style={fit ? { height: Math.ceil((reportRef.current?.offsetHeight || 950) * fit) } : undefined}>
+          <div className="report-fit-inner" style={fit ? { width: reportRef.current?.offsetWidth || 1800, transform: `scale(${fit})`, transformOrigin: 'top left' } : undefined}>
           <ReportCanvas reportRef={reportRef} metrics={metrics} filters={{ ...filters, reportDate }} feedback={feedback} generatedAt={generatedAt} fileName={fileName} reportDate={reportDate} teamMapping={teamMapping} />
+          </div>
+          </div>
         </div>
       </div>
 

@@ -563,6 +563,48 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .excel-pending-table th { white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: 11px; }
 .excel-pending-table td { font-size: 12px; }
 
+/* Phones (owner, 2026-12-14): one column; the sidebar becomes a swipeable row of
+   tabs; 44px tap targets and 16px fields; the report preview is scaled to fit by
+   DashboardScreen (the exported image is unchanged). Wider than 760px is untouched. */
+@media (max-width: 760px) {
+  body { min-width: 0; }
+  .app-shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .app-sidebar { position: static; height: auto; overflow: visible; gap: 10px; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--app-line); }
+  .app-sidebar .brand-mark { width: 30px; height: 30px; flex-basis: 30px; font-size: 14px; }
+  .sidebar-nav { flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px 2px; }
+  .sidebar-nav::-webkit-scrollbar { display: none; }
+  .nav-group, .nav-list { flex-direction: row; gap: 6px; }
+  .nav-group-label { display: none; }
+  .nav-item { width: auto; flex: none; min-height: 44px; padding: 8px 12px; white-space: nowrap; border: 1px solid var(--app-line); }
+  .nav-item .truncate { overflow: visible; }
+  .sidebar-status-card { display: none; }
+  .status-strip { position: static; gap: 8px 16px; padding: 10px 12px; }
+  .status-source { max-width: 100%; }
+  .status-actions { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .status-actions > * { min-height: 44px; }
+  .app-content { padding: 14px 12px 28px; }
+  .app-content .grid-cols-2, .app-content .grid-cols-3 { grid-template-columns: minmax(0, 1fr); }
+  .field, .app-content input:not([type=checkbox]):not([type=radio]):not([type=file]), .app-content select, .app-content textarea { font-size: 16px; min-height: 44px; }
+  .btn-primary, .btn-secondary, .btn-ghost, .theme-toggle, .review-pill { min-height: 44px; }
+  .dashboard-header { flex-direction: column; }
+  .dashboard-actions { justify-content: stretch; width: 100%; }
+  .dashboard-actions > * { flex: 1 1 calc(50% - 9px); }
+  .dashboard-filter-bar { padding: 12px; gap: 10px; }
+  .filter-control, .filter-search { min-width: 0; flex: 1 1 100%; }
+  .filter-actions { width: 100%; }
+  .filter-actions > * { flex: 1; }
+  .preview-label-row { flex-wrap: wrap; }
+  .feedback-controls { flex-wrap: wrap; }
+  .feedback-control input { width: 64px; }
+  .report-frame { padding: 8px; }
+  .report-fit { overflow: hidden; }
+  /* Engineer chips: a 44px tap area for the remove button without making the chip taller. */
+  .screen-header { flex-direction: column; align-items: stretch; }
+  .screen-actions { justify-content: flex-start; }
+  .screen-actions > * { flex: 1 1 calc(50% - 8px); }
+  .chip-remove { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: -12px -10px -12px -6px; }
+}
+
 @media print {
   body { background: #fff; }
 }

@@ -35,7 +35,8 @@ try{
  assert.equal(header.replace(/^\uFEFF/,'').trim(),'Name,Email'); // 2026-12-14: name-only matching, two columns
  const filled=header.trimEnd()+'\r\n"Example, Zoë",zoe@example.com\r\n';
  await page.locator('#directoryFile').setInputFiles({name:template.suggestedFilename(),mimeType:'text/csv',buffer:Buffer.from(filled)});
- await page.locator('#directory-email').waitFor();
+ // The previous directory stays until the new file is accepted, so wait for the new name.
+ await page.waitForFunction(name=>document.getElementById('directoryInfo').textContent.startsWith(name+' · '),template.suggestedFilename());
  assert.deepEqual(await page.locator('#directoryMap select').evaluateAll(items=>items.map(item=>item.value)),['Name','Email']);
  assert.match(await page.locator('#directoryInfo').textContent(),/1 rows/);
  await page.locator('#ticketSample').click();await page.locator('#directorySample').click();

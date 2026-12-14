@@ -204,7 +204,7 @@ function refreshReport(){syncReportControls();scopeStatus();if(!state.tickets.le
  $('typeTable').innerHTML=makeTable(['Ticket type','Created','Closed','Outstanding'],[...pivotRows(r.byType),['TOTAL',r.counts.created,r.counts.closed,r.counts.pending]],{textCols:[0]});
  $('createdTable').innerHTML=makeTable(['Ticket ID','Type','Summary','Engineer','Group','Status'],r.created.map(t=>[t.id,t.kind,t.description,t.assigned,t.group,t.status]),{textCols:[2]});
  $('closedTable').innerHTML=makeTable(['Ticket ID','Type','Summary','Engineer','Group','Status'],r.closed.map(t=>[t.id,t.kind,t.description,t.assigned,t.group,t.status]),{textCols:[2]});
- const html=makeEmail();$('emailFrame').srcdoc=html;updateSenderWarning();
+ const html=makeEmail();$('emailFrame').srcdoc=html;fitPreview();updateSenderWarning();
  text('previewTo',state.settings.to||'(not configured)');text('previewCc',state.settings.cc||'—');text('previewSubject',buildSubject(deliverySettings().subject,deliveryDate()));text('previewScope',previewScopeText());updateClientNotes();
 }
 async function copyEmail(){try{if(!confirmScope())return;if(!state.report)throw Error('Load a report first.');const html=makeEmail();const plain=isPending()?renderPendingPlainText(state.pendingView,emailSettings()):renderPlainText(state.report,emailSettings(),filters());
@@ -315,3 +315,16 @@ init();
 // The contracts list behaves like a dropdown: it opens over the page and closes on an outside click or Escape.
 document.addEventListener('click',event=>{const menu=$('contractFilter');if(menu.open&&!menu.contains(event.target))menu.open=false;});
 document.addEventListener('keydown',event=>{const menu=$('contractFilter');if(event.key==='Escape'&&menu.open){menu.open=false;$('contractSelection').focus();}});
+// Phones: show the whole 800px-wide email, scaled down to the preview's width
+// (the email HTML itself is unchanged; this only sizes the preview frame).
+function fitPreview(){
+ const frame=$('emailFrame'),parent=frame.parentElement;
+ const css=parent?getComputedStyle(parent):null;
+ const box=parent?parent.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight):0;
+ // 806px = the 800px email, the frame's two 1px borders and a little room so no inner scrollbar appears.
+ if(!matchMedia('(max-width: 760px)').matches||box<=0||box>=806){frame.style.zoom='';frame.style.width='';frame.style.height='';return;}
+ const scale=box/806;frame.style.width='806px';frame.style.zoom=String(scale);frame.style.height=Math.round(560/scale)+'px';
+}
+addEventListener('resize',fitPreview);
+// Also when the result section first appears (it is hidden, width 0, when the report is built).
+if(typeof ResizeObserver!=='undefined'&&$('emailFrame').parentElement)new ResizeObserver(fitPreview).observe($('emailFrame').parentElement);

@@ -80,6 +80,14 @@ export default function App({ theme: controlledTheme, onThemeChange }: AppProps 
   const teamMappingErrors = useMemo(() => validateTeamMapping(config.teams), [config.teams])
 
   useEffect(() => { saveConfig(config) }, [config])
+  // Phones: the sidebar is a swipeable row of tabs; keep the current one in view.
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('.sidebar-nav')
+    const active = nav?.querySelector<HTMLElement>('.nav-item-active')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left
+    nav.scrollLeft += offset - (nav.clientWidth - active.offsetWidth) / 2
+  }, [screen])
   useEffect(() => { saveColumnMapping(columnMapping) }, [columnMapping])
   useEffect(() => { saveFeedback(feedback) }, [feedback])
   useEffect(() => {

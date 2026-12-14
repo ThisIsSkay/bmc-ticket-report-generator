@@ -1,6 +1,35 @@
-BATON: Owner — survey bug-check fixes published to main on 2026-12-14 (standing instruction: push fixes live once the gate passes); owner to check the live site
+BATON: Owner — phone layouts for all three /app/ sections published to main on 2026-12-14 (standing instruction: push fixes live once the gate passes); owner to check on a phone
 
 # Unified app merge — handoff
+
+## WhatsApp and Email sections on phones — 2026-12-14 (Claude)
+
+Owner (screenshots from a phone): the WhatsApp and Email tabs were not optimised.
+- WhatsApp (src/index.css, phones ≤760px only; desktop untouched): body minimum
+  width lifted; one column; the sidebar becomes a swipeable row of tabs that keeps
+  the current one in view (App.tsx); import status card hidden (the status bar
+  shows the row count); status bar wraps and does not stick; Tailwind 2/3-column
+  grids stack; 44px buttons, 16px fields; dashboard actions and filters full
+  width; Engineer Selection header stacks (`screen-header`/`screen-actions`) and
+  chip remove buttons get a 44px tap area (`chip-remove`). The 1800×950 report
+  preview is scaled to fit by a wrapper in DashboardScreen (`report-fit`); the
+  canvas itself is untouched, so a PNG/JPEG saved on a phone is byte-identical to
+  the desktop golden (checked). The "OR" divider on Upload is darker (2.5→4.8:1).
+- Email (prototype/daily-email): summary tables stack and scroll inside their own
+  boxes (the 470px tables pushed the page to ~500px), the Monthly age table drops
+  its minimum width, 44px controls, 16px fields, full-width actions, full-screen
+  settings window, and `fitPreview()` scales the whole 800px email preview to the
+  screen (the email HTML is unchanged).
+- Shell: the two-row tool bar now applies on every section; tabs are 44px; the
+  bar is 112px on phones.
+- Tests: new `npm run verify:phone` (120 checks: every WhatsApp screen and Email
+  settings/daily/outstanding/monthly at 390px light and 360px dark, by touch,
+  plus phone export = desktop golden). Existing desktop greys between 3:1 and
+  4.5:1 are listed as notes (some are shared with the report image, which must
+  not change). verify-survey: the template step now waits for the new file name
+  (a race exposed by keeping the old directory until the new one is accepted).
+- Known flaky, not caused by this change: scripts/verify-outstanding.mjs times out
+  on the .eml download about 1 run in 3, also on the previous main build.
 
 ## Customer Survey on phones, name-only matching — 2026-12-14 (Claude)
 

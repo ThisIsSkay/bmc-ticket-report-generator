@@ -138,3 +138,12 @@ This prototype is developed on `feature/daily-pivot-email-report` inside the exi
 The signature editor accepts formatted text and pasted PNG/JPEG images. It also provides **Insert PNG/JPEG** for logos whose binary data is not included when copying an Outlook signature. Supported images are resized for safe local storage. HTML emails preserve rich formatting, and downloaded .eml files embed image bytes as inline Content-ID (CID) MIME attachments to avoid broken logo links.
 
 Settings (including images) are stored in browser localStorage and can be backed up as JSON. Test in the intended email client before sending: EML draft editability and HTML clipboard image rendering vary by email client.
+
+## Phones
+
+Up to 760px wide (also inside `/app/`): tables stack and scroll inside their own
+boxes, buttons are at least 44px, form fields use 16px text (no zoom on iPhone),
+the settings window fills the screen, and the email preview shows the whole 800px
+email scaled to the screen width (the generated email is unchanged).
+`npm run verify:phone` checks this with fictional data.
+

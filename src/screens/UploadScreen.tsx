@@ -75,7 +75,7 @@ export function UploadScreen({
           />
         </label>
 
-        <div className="my-4 flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-gray-400">
+        <div className="my-4 flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-gray-500">
           <div className="h-px flex-1 bg-gray-200" />or<div className="h-px flex-1 bg-gray-200" />
         </div>
         <button className="btn-secondary w-full" onClick={onSample}><FileSpreadsheet className="h-4 w-4" /> Load bundled sample workbook</button>

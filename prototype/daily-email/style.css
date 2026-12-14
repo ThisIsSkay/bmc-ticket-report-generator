@@ -59,3 +59,38 @@ label input[type=checkbox],label input[type=radio]{display:inline-block;width:au
 .checks-col{padding-top:20px}
 .checks-col .check{margin:0 0 8px}
 @media(max-width:760px){.option-grid,.layout-grid{grid-template-columns:minmax(0,1fr)}.checks-col{padding-top:0}}
+/* Phones (owner, 2026-12-14): nothing wider than the screen, 44px tap targets,
+   16px fields (no iPhone zoom while typing), full-width actions, full-screen
+   settings window. The email preview is scaled to fit by fitPreview() in app.mjs. */
+@media(max-width:760px){
+ .shell{padding:10px}
+ .topbar{flex-wrap:wrap;margin-bottom:12px}
+ .brand-meta{display:none}
+ .panel{padding:14px;border-radius:8px}
+ .two-cols{grid-template-columns:minmax(0,1fr)}
+ .two-cols>*,.filter-row>*,.option-grid>*,.layout-grid>*{min-width:0}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .report-table{font-size:13px}
+ #weeklyBreakdowns>.report-table{min-width:0}
+ label input:not([type=file]):not([type=checkbox]):not([type=radio]),label textarea,label select,select,textarea,input[type=date],input[type=text],input[type=email],.dropdown>summary{font-size:16px;min-height:44px}
+ .btn,.btn.small,.icon-btn{min-height:44px;font-size:14px}
+ .btn{padding:10px 14px}
+ .icon-btn{min-width:44px}
+ .section-header>.btn,#demoBtn,.source-row .btn{width:100%}
+ .btn-group,.setup-bar{width:100%}
+ .btn-group .btn{flex:1 1 auto}
+ .email-toolbar{flex-direction:column;align-items:stretch}
+ .email-toolbar label{min-width:0}
+ .email-toolbar label select{min-height:44px;font-size:16px;padding:8px}
+ .option-grid select[multiple]{font-size:16px}
+ .email-toolbar .btn,.email-toolbar button{width:100%}
+ .pending-check,.check,.contract-menu label,.pending-groups label{min-height:44px}
+ label input[type=checkbox]{width:20px;height:20px}
+ .contract-menu{max-width:calc(100vw - 32px)}
+ .modal{padding:0;place-items:stretch}
+ .modal-card{width:100%;max-height:none;height:100%;border-radius:0}
+ .modal-head,.modal-footer{padding:12px 14px}
+ .modal-body{padding:14px}
+ .modal-footer{flex-wrap:wrap}
+ .modal-footer .btn{flex:1 1 auto}
+}

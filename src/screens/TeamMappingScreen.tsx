@@ -127,14 +127,14 @@ export function TeamMappingScreen({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between gap-4">
+      <div className="screen-header flex items-start justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold">Engineer Selection</h2>
           <p className="mt-1 max-w-4xl text-sm text-gray-600">
             Choose which <strong>Assigned Engineer</strong> belongs to EUC, System, and Network for the report. The imported BMC <strong>Assigned Group</strong> is used only to suggest engineers; your selections control the final team classification and are remembered for the next daily export.
           </p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="screen-actions flex flex-wrap justify-end gap-2">
           <button className="btn-secondary" onClick={useSuggestions}><Sparkles className="h-4 w-4" /> Use BMC suggestions</button>
           <button className="btn-secondary" onClick={clearAll}><Trash2 className="h-4 w-4" /> Clear</button>
           <button className="btn-secondary" onClick={exportJson}><Download className="h-4 w-4" /> JSON</button>
@@ -175,7 +175,7 @@ export function TeamMappingScreen({
                     <div className="flex flex-wrap gap-2">
                       {config.teams[team].map((name) => (
                         <span key={name} className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white py-1 pl-2.5 pr-1 text-xs font-semibold">
-                          {name}<button type="button" aria-label={`Remove ${name}`} className="rounded-full p-0.5 hover:bg-gray-100" onClick={() => remove(name, team)}><X className="h-3.5 w-3.5" /></button>
+                          {name}<button type="button" aria-label={`Remove ${name}`} className="chip-remove rounded-full p-0.5 hover:bg-gray-100" onClick={() => remove(name, team)}><X className="h-3.5 w-3.5" /></button>
                         </span>
                       ))}
                     </div>
