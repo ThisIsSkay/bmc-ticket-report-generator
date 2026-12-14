@@ -54,6 +54,19 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
   check(!r.tinyText.length,`${name} ${stage}: fields use ≥ 16px text${r.tinyText.length?' — '+r.tinyText.join(' | '):''}`);
   check(!r.lowContrast.length,`${name} ${stage}: text contrast ≥ 4.5${r.lowContrast.length?' — '+r.lowContrast.slice(0,5).join(' | '):''}`);};
  await audit('empty');
+ // Draft first (owner, 2026-12-14): the corner button opens the draft before any file is loaded; it is saved in this browser.
+ check(/Link needed/.test(await S.locator('#draftBadge').innerText()),`${name}: corner badge says the survey link is needed (${await S.locator('#draftBadge').innerText()})`);
+ await S.locator('#editDraft').tap();
+ const dlg=await F.evaluate(()=>{const d=document.getElementById('draftDialog'),r=d.getBoundingClientRect();return {open:d.open,modal:d.matches(':modal'),l:r.left,t:r.top,w:r.width,h:r.height,W:innerWidth,H:innerHeight,focus:document.activeElement.id};});
+ check(dlg.open&&dlg.modal&&dlg.l>=0&&dlg.t>=0&&dlg.w<=dlg.W&&dlg.h<=dlg.H+1&&dlg.focus==='draftSubject',`${name}: draft dialog opens full screen in the frame (${JSON.stringify(dlg)})`);
+ check(/survey link/.test(await S.locator('#draftDialogStatus').innerText()),`${name}: dialog says what is missing (${await S.locator('#draftDialogStatus').innerText()})`);
+ await audit('draft dialog');
+ if(OUT)await p.screenshot({path:`${OUT}/pf-${name}-0-draft-dialog.png`});
+ await S.locator('#draftLink').tap();await S.locator('#draftLink').fill('https://forms.example.com/survey');
+ check(/^Ready$/.test(await S.locator('#draftBadge').innerText())&&!(await S.locator('#draftDialogStatus').innerText()),`${name}: badge turns Ready once the link is in`);
+ await S.locator('#draftDone').tap();
+ check(!(await F.evaluate(()=>document.getElementById('draftDialog').open)),`${name}: Done closes the dialog`);
+ check(/forms\.example\.com\/survey/.test(await F.evaluate(()=>localStorage.getItem('bmc-customer-survey:settings:v1'))),`${name}: draft saved in this browser`);
  let fc=p.waitForEvent('filechooser');await S.locator('#chooseTicket').tap();(await fc).setFiles({name:'bmc-export.csv',mimeType:'text/csv',buffer:Buffer.from(BMC)});
  await S.locator('#scope').waitFor({state:'visible'});
  check(/bmc-export\.csv · 8 rows/.test(await S.locator('#ticketInfo').innerText()),`${name}: BMC export loaded (${await S.locator('#ticketInfo').innerText()})`);
@@ -81,7 +94,7 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  check(/2 confirmed/.test(await S.locator('#counts').innerText())&&await S.locator('#confirmUnique').isDisabled(),`${name}: Confirm all confirmed the 2 unique proposals only`);
  await confirm(2,{index:2});
  check(/3 confirmed/.test(await S.locator('#counts').innerText()),`${name}: ${await S.locator('#counts').innerText()}`);
- await S.locator('#draftLink').tap();await S.locator('#draftLink').fill('https://forms.example.com/survey');
+ check(/Survey link\s*https:\/\/forms\.example\.com\/survey/.test(await S.locator('#draftSummary').innerText()),`${name}: step 5 shows the draft set at the start`);
  if(OUT)await S.locator('#draft').scrollIntoViewIfNeeded();if(OUT)await p.screenshot({path:`${OUT}/pf-${name}-3-draft.png`});
  await audit('draft');
  const dl=p.waitForEvent('download',{timeout:5000}).catch(()=>null);await S.locator('#downloadEml').tap();const d=await dl;

@@ -83,8 +83,15 @@ try{
  await confirmRow(0,'0');await confirmRow(1,'1');
  assert.match(await page.locator('#draftRecipients').textContent(),/^2 recipients in BCC from 2 confirmed tickets\.$/);
  let dialogs=[];let answer='dismiss';page.on('dialog',d=>{dialogs.push(d.message());return answer==='accept'?d.accept():d.dismiss();});
+ assert.equal(await page.locator('#draftBadge').textContent(),'Link needed');
  await page.locator('#downloadEml').click();assert.match(await page.locator('#draftStatus').textContent(),/Add the survey link, or remove \{link\}/);assert.equal(dialogs.length,0);
+ // A text problem opens the draft dialog at the field to fix (corner-button draft editor, 2026-12-14).
+ assert.ok(await page.locator('#draftDialog').evaluate(d=>d.open&&d.matches(':modal')));assert.equal(await page.evaluate(()=>document.activeElement.id),'draftLink');
+ assert.match(await page.locator('#draftDialogStatus').textContent(),/Add the survey link/);
  await page.locator('#draftLink').fill('https://forms.example.com/r/survey');await page.locator('#draftSubject').fill('How did we do?');
+ assert.equal(await page.locator('#draftDialogStatus').textContent(),'');assert.equal(await page.locator('#draftBadge').textContent(),'Ready');
+ await page.keyboard.press('Escape');assert.ok(await page.locator('#draftDialog').evaluate(d=>!d.open),'Escape closes the dialog');assert.equal(await page.evaluate(()=>document.activeElement.id),'downloadEml','focus returns to the button');
+ assert.match(await page.locator('#draftSummary').innerText(),/Subject\s*How did we do\?[\s\S]*Survey link\s*https:\/\/forms\.example\.com\/r\/survey/);
  const noFile=page.waitForEvent('download',{timeout:1500}).catch(()=>null);await page.locator('#downloadEml').click();assert.equal(await noFile,null,'Cancel gives no file');
  assert.match(dialogs[0],/Tickets resolved on 2026-11-10 · Groups: NCC_EUC, NCCS_EUC\nRecipients in BCC: 2 \(from 2 confirmed tickets\)/);
  answer='accept';
@@ -97,9 +104,10 @@ try{
  assert.deepEqual(JSON.parse(saved.value).groups,['NCC_EUC','NCCS_EUC']);assert.match(saved.value,/forms\.example\.com/);
  assert.doesNotMatch(saved.value,/Alex|Jamie|Chris|INC-|alex@|jamie@|Example Company/,'no ticket or customer data is stored');
  assert.equal(await page.evaluate(()=>sessionStorage.length),0);
- await page.reload();assert.equal(await page.locator('#draftLink').inputValue(),'https://forms.example.com/r/survey');assert.equal(await page.locator('#draftSubject').inputValue(),'How did we do?');
+ await page.reload();assert.equal(await page.locator('#draftLink').inputValue(),'https://forms.example.com/r/survey');assert.equal(await page.locator('#draftBadge').textContent(),'Ready');
+ await page.locator('#editDraft').click();assert.ok(await page.locator('#draftDialog').evaluate(d=>d.open),'corner button opens the draft before any file is loaded');await page.locator('#draftDone').click();assert.equal(await page.locator('#draftSubject').inputValue(),'How did we do?');
  await page.locator('#ticketSample').click();assert.equal(await page.locator('[data-group]:checked').count(),2,'group ticks are remembered');assert.ok(await page.locator('[data-group="NCC_EUC"]').isChecked());assert.equal(await page.locator('[data-group="EXAMPLE_SYSTEM"]').count(),0);
- await page.locator('#forgetSettings').evaluate(b=>b.click());assert.equal(await page.evaluate(()=>localStorage.length),0);assert.equal(await page.locator('#draftSubject').inputValue(),'Customer satisfaction survey');assert.equal(await page.locator('[data-group]:checked').count(),0);
+ await page.locator('#forgetSettings').evaluate(b=>b.click());assert.equal(await page.evaluate(()=>localStorage.length),0);assert.equal(await page.locator('#draftBadge').textContent(),'Link needed');assert.equal(await page.locator('#draftSubject').inputValue(),'Customer satisfaction survey');assert.equal(await page.locator('[data-group]:checked').count(),0);
  await page.locator('#directorySample').click();await page.locator('#match').click();await page.locator('#clear').click();await page.waitForTimeout(100);assert.ok(await page.locator('#match').isDisabled());assert.ok(await page.locator('#review').isHidden());assert.equal(await page.locator('#confirmed').textContent(),'');
  assert.equal(await page.evaluate(()=>localStorage.length),0);assert.equal(await page.evaluate(()=>sessionStorage.length),0);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await page.locator('#ticketSample').click();await page.locator('#directorySample').click();await page.reload();assert.ok(await page.locator('#match').isDisabled());

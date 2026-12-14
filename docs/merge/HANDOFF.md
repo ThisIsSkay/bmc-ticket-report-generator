@@ -1,6 +1,17 @@
-BATON: Owner — phone layouts for all three /app/ sections published to main on 2026-12-14 (standing instruction: push fixes live once the gate passes); owner to check on a phone
+BATON: Owner — survey draft button (top corner) and phone layouts for all three /app/ sections published to main on 2026-12-14 (standing instruction: push fixes live once the gate passes); owner to check on a phone
 
 # Unified app merge — handoff
+
+## Survey: draft editor in a corner button — 2026-12-14 (Claude)
+
+Owner request: the survey draft should be editable at the start from a corner button
+and cached in the browser. The To/Subject/Survey link/Message fields moved into a modal
+`<dialog id="draftDialog">` opened by `#editDraft` (header, top right, with a Ready /
+Link needed badge) or `#editDraftInline` in step 5, which now shows a read-only summary.
+Storage is unchanged (lib/settings.mjs, already remembered). A download with a text
+problem opens the dialog at the field to fix. Field ids are unchanged. Checked end to
+end in /app/ with fictional data (desktop and phones) and, counts only, the owner's
+local files. See prototype/customer-survey/HANDOFF.md.
 
 ## Survey: pre-selected unique proposals, Confirm all — 2026-12-14 (Claude)
 

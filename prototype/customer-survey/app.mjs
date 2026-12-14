@@ -1,7 +1,7 @@
 import {decodeCsv,csvRows,tableFromRows} from './lib/import.mjs';
 import {directory,requestsFromRows,matchBatch,exact} from './lib/match.mjs';
 import {isEucGroup,prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabel} from './lib/scope.mjs';
-import {uniqueRecipients,draftProblem,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
+import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
 import {loadSettings,saveSettings,forgetSettings} from './lib/settings.mjs';
 const $=id=>document.getElementById(id),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],email:['Email','Email Address','Mail']}};
@@ -179,12 +179,35 @@ $('scopeGroups').addEventListener('change',event=>{
 // ---- Survey draft: one unsent draft, confirmed recipients in BCC; nothing is sent ----
 const draftFields={draftTo:'to',draftSubject:'subject',draftLink:'link',draftMessage:'message'};
 function fillDraft(){for(const [id,key] of Object.entries(draftFields))$(id).value=settings.draft[key];}
-for(const [id,key] of Object.entries(draftFields))$(id).addEventListener('input',()=>{settings.draft[key]=$(id).value;remember();$('draftStatus').textContent='';});
+for(const [id,key] of Object.entries(draftFields))$(id).addEventListener('input',()=>{settings.draft[key]=$(id).value;remember();$('draftStatus').textContent='';renderDraftText();});
+// The draft text can be edited at any time from the corner button (owner request, 2026-12-14), before or after loading files.
+// A placeholder recipient lets draftProblem check only the text, link and To line here.
+const textProblem=()=>draftProblem({...settings.draft,recipients:['check@example.com']});
+function dialogNotice(text,error=true){$('draftDialogStatus').textContent=text;$('draftDialogStatus').className=error?'error':'hint';}
+function renderDraftText(){
+ const problem=textProblem(),badge=$('draftBadge');
+ badge.textContent=problem?(problem.includes('survey link')?'Link needed':'Check'):'Ready';badge.className='badge '+(problem?'missing':'ready');
+ $('editDraft').title=problem||'Draft text is ready.';
+ if($('draftDialog').open)dialogNotice(problem);
+ const row=(label,value,empty,needed)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value.trim()||empty;if(!value.trim())dd.className=needed?'missing':'muted';return [dt,dd];};
+ $('draftSummary').replaceChildren(...row('To',settings.draft.to,'(empty, optional)'),...row('Subject',settings.draft.subject,'Not set',true),...row('Survey link',settings.draft.link,'Not set',settings.draft.message.includes('{link}')));
+}
+const fieldFor=(problem)=>/To line/.test(problem)?'draftTo':/subject/.test(problem)?'draftSubject':/^Add a message/.test(problem)?'draftMessage':'draftLink';
+let draftOpener=null;
+function openDraft(focusId){
+ const dialog=$('draftDialog');draftOpener=document.activeElement;
+ if(!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}
+ dialogNotice(textProblem());$(focusId||'draftSubject').focus();
+}
+function closeDraft(){const dialog=$('draftDialog');if(typeof dialog.close==='function')dialog.close();else{dialog.removeAttribute('open');dialog.dispatchEvent(new Event('close'));}}
+$('draftDialog').addEventListener('close',()=>{if(draftOpener?.isConnected)draftOpener.focus();draftOpener=null;});
+$('editDraft').onclick=()=>openDraft();$('editDraftInline').onclick=()=>openDraft();
+$('draftDone').onclick=closeDraft;$('draftClose').onclick=closeDraft;
 function draftData(){const rows=results.filter(r=>decisions.get(r.id)?.status==='Confirmed');return {...settings.draft,rows,recipients:uniqueRecipients(rows.map(r=>entries[decisions.get(r.id).entryId].email))};}
 function renderDraftStatus(){const d=draftData(),repeated=d.rows.length-d.recipients.length;$('draftRecipients').textContent=`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} in BCC from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'}${repeated?` (${repeated} repeated address${repeated===1?'':'es'} counted once)`:''}.`;}
 function draftNotice(text,error=false){$('draftStatus').textContent=text;$('draftStatus').className=error?'error':'';message(text,error);}
 function downloadDraft(kind){
- const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);return;}
+ const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
  const groups=activeGroups();
  if(!confirm(['Create an unsent survey draft?','',`Tickets resolved on ${scope.day} · Groups: ${groups.map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'','Customers will not see each other\'s addresses. Nothing is sent: check the draft in Outlook, then send it yourself.'].join('\n')))return;
  const content=kind==='eml'?renderSurveyEml({...d,bcc:d.recipients}):renderSurveyPs1({...d,bcc:d.recipients});
@@ -193,6 +216,6 @@ function downloadDraft(kind){
  draftNotice(kind==='eml'?'Draft .eml downloaded. Open it, check the BCC line and the message, then send it from Outlook.':'Classic Outlook helper downloaded. Run it with PowerShell; it opens the draft for you to check and send.');
 }
 $('downloadEml').onclick=()=>downloadDraft('eml');$('downloadPs1').onclick=()=>downloadDraft('ps1');
-$('forgetSettings').onclick=()=>{const before=JSON.stringify([settings.groups,settings.dateOrder]);forgetSettings(store);settings=loadSettings(null);fillDraft();if(JSON.stringify([settings.groups,settings.dateOrder])!==before){invalidate();refreshScope(true);}draftNotice('Saved survey settings forgotten; defaults restored.');};
-fillDraft();
+$('forgetSettings').onclick=()=>{const before=JSON.stringify([settings.groups,settings.dateOrder]);forgetSettings(store);settings=loadSettings(null);fillDraft();renderDraftText();if(JSON.stringify([settings.groups,settings.dateOrder])!==before){invalidate();refreshScope(true);}draftNotice('Saved survey settings forgotten; defaults restored.');if($('draftDialog').open)dialogNotice('Saved survey settings forgotten; defaults restored.',false);};
+fillDraft();renderDraftText();
 syncSettings('ticket');syncSettings('directory');

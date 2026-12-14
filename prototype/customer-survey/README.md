@@ -43,7 +43,11 @@ To start from a blank file, choose **Download CSV template** (headers
    that row's previous confirmation. Input or mapping changes clear all decisions.
 7. Survey draft: set the subject, survey link and message (`{link}` is replaced
    by the link; without it the link goes at the end) and an optional To line such
-   as your team mailbox. Download the .eml (New Outlook / Outlook on the web: open
+   as your team mailbox. Use the **Survey draft** button in the top corner at any
+   time, even before loading files; its badge says Ready or Link needed, and the
+   text is saved in this browser as you type. Step 5 shows a summary with an Edit
+   survey draft button; if something is missing when you download, the draft
+   window opens at that field. Download the .eml (New Outlook / Outlook on the web: open
    it and it appears as a draft) or the Classic Outlook .ps1 (Run with PowerShell:
    it saves the draft in Drafts and opens it). Confirmed addresses go in BCC only,
    each person once; at most 500 per draft. A confirmation shows the day, groups,

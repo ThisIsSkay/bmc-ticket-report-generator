@@ -1,5 +1,19 @@
 # Customer Survey handoff
 
+## Survey draft in a corner button — 2026-12-14 (Claude)
+
+Owner: "the survey draft should be in a button at the corner so the person using can
+edit right at the start and cache it in the browser". `#editDraft` (header, top right)
+opens a modal dialog with To, Subject, Survey link and Message (same ids as before);
+the badge reads Ready, Link needed or Check. Saved as you type through
+lib/settings.mjs (unchanged; no ticket or customer data). Step 5 shows a summary
+(`#draftSummary`) and `#editDraftInline`; Forget saved survey settings moved into the
+dialog. A download blocked by a text problem opens the dialog focused on that field;
+recipient problems (none confirmed, over 500) do not. Phones: the dialog fills the
+frame. Tests: verify-survey (badge, dialog opens at the link field, Escape returns
+focus, summary, corner button after reload) and verify-survey-phone (draft set up
+first from the corner before any file, then used in step 5).
+
 ## Pre-selected unique proposals and Confirm all — 2026-12-14 (Claude)
 
 Owner (testing real files): "how come it doesn't match?" It did: every row was a
