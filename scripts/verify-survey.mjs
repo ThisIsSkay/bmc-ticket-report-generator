@@ -23,10 +23,13 @@ try{
   assert.deepEqual(await drop(name,workbook),[true,true]);
   await page.waitForFunction(file=>document.getElementById('directoryInfo').textContent.startsWith(file+' · 1 rows'),name);
  }
+ const mapped=await page.locator('#directoryMap select').count();
  await drop('broken.xlsx',[1,2,3]);
  await page.locator('#directoryInfo').filter({hasText:'unencrypted'}).waitFor();
- assert.equal(await page.locator('#directoryMap select').count(),0);
- assert.ok(await page.locator('#match').isDisabled());
+ // 2026-12-14: a rejected file keeps the loaded directory (and any review) instead of clearing it.
+ assert.match(await page.locator('#directoryInfo').textContent(),/Still using typo\.xlxs\.$/);
+ assert.equal(await page.locator('#directoryMap select').count(),mapped);
+ assert.ok(await page.locator('#match').isDisabled()); // no BMC export loaded yet
  const [template]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Download CSV template'}).click()]);
  const header=readFileSync(await template.path(),'utf8');
  assert.equal(header.replace(/^\uFEFF/,'').trim(),'Name,Email,Company,Department,Aliases');

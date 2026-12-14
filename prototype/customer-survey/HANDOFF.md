@@ -1,5 +1,24 @@
 # Customer Survey handoff
 
+## Bug check of the survey in /app/ — 2026-12-14 (Claude)
+
+- Fixed: a rejected file (wrong type, locked/broken .xlsx, too large, CSV that
+  cannot be decoded, on either panel, by picker or drop) used to clear the
+  loaded file, its mapping, the review and all confirmations before failing.
+  `importFile` now reads and checks first and replaces only on success; the
+  encoding retry does the same. The panel says "Still using …". This reverses
+  the earlier verify-survey expectation that a broken drop empties the
+  directory mapping (updated; owner can ask to restore the old behaviour).
+- Fixed in the shell: on phones every /app/ section scrolled sideways (see
+  docs/merge/HANDOFF.md).
+- Checked and fine inside /app/: template download, EUC group scope and
+  remembered ticks (non-EUC ignored), directory drops (CSV, Excel with cover
+  sheet and title rows, two files, wrong type, fake .xlsx), drops on the BMC
+  panel ignored, Excel ticket dates, picker re-selecting the same file name,
+  pagination and filters, ambiguous date order, unmapped group column, BCC-only
+  .eml download from the frame, state across tabs, clear, reload, dark-mode
+  contrast, 400px width.
+
 ## Customer directory uploads — 2026-12-14
 
 The directory panel accepts a file from the picker or a drop. It shows the

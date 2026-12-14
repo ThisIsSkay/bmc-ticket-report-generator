@@ -39,6 +39,7 @@
   cursor: pointer;
 }
 .tool-tab:hover { background: var(--app-nav-hover); }
+.tool-tab-short { display: none; }
 .tool-tab-active, .tool-tab-active:hover { background: var(--nav-active-bg); color: var(--nav-active-fg); box-shadow: var(--elev-sm); }
 
 .tool-bar-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
@@ -65,3 +66,25 @@
 .tool-error .tool-error-detail { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--app-ink-soft); }
 .tool-frame-missing { display: none; }
 .tool-error code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
+/* The WhatsApp page's global CSS gives body a 1180px minimum (a desktop layout).
+   The framed Email and Survey pages have their own narrow layouts, so lift it there;
+   the WhatsApp section keeps it. */
+html[data-tool="email"] body, html[data-tool="survey"] body { min-width: 0; }
+
+/* Phones and narrow windows, Email and Survey sections: two tool-bar rows (brand and
+   theme toggle, then the tabs with short labels) instead of one 1180px-wide line.
+   --tool-bar-h follows, so the frames still fill the screen exactly. */
+@media (max-width: 760px) {
+  html[data-tool="email"], html[data-tool="survey"] { --tool-bar-h: 100px; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-bar { flex-wrap: wrap; align-content: center; gap: 8px 10px; padding: 8px 12px; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-brand { min-width: 0; flex: 1 1 auto; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-brand .brand-subtitle { display: none; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-tabs { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-tab { justify-content: center; padding: 7px 6px; font-size: 13px; white-space: nowrap; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-tab-label { display: none; }
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-tab-short { display: inline; }
+}
+@media (max-width: 560px) {
+  :is(html[data-tool="email"], html[data-tool="survey"]) .tool-privacy { display: none; }
+}

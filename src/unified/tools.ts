@@ -6,6 +6,8 @@ export type ToolId = 'whatsapp' | 'email' | 'survey'
 export interface Tool {
   id: ToolId
   label: string
+  /** Tab text on narrow screens (phones), where the full labels do not fit. */
+  short: string
   description: string
   /** Relative to the published /app/ page; undefined for the native WhatsApp section. */
   frameSrc?: string
@@ -14,9 +16,9 @@ export interface Tool {
 }
 
 export const TOOLS: Tool[] = [
-  { id: 'whatsapp', label: 'WhatsApp Report', description: 'Daily report image for the WhatsApp group' },
-  { id: 'email', label: 'Email Reports', description: 'Daily, outstanding and monthly email reports', frameSrc: '../daily-email/', readySelector: '#demoBtn' },
-  { id: 'survey', label: 'Customer Survey', description: 'Match requesters to a customer directory', frameSrc: '../customer-survey/', readySelector: '#ticketSample' },
+  { id: 'whatsapp', label: 'WhatsApp Report', short: 'WhatsApp', description: 'Daily report image for the WhatsApp group' },
+  { id: 'email', label: 'Email Reports', short: 'Email', description: 'Daily, outstanding and monthly email reports', frameSrc: '../daily-email/', readySelector: '#demoBtn' },
+  { id: 'survey', label: 'Customer Survey', short: 'Survey', description: 'Match requesters to a customer directory', frameSrc: '../customer-survey/', readySelector: '#ticketSample' },
 ]
 
 export function toolFromHash(hash: string): ToolId {

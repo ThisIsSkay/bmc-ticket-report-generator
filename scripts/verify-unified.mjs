@@ -201,6 +201,69 @@ try {
     await dctx.close();
   }
   ok('files dropped outside a file input or drop zone are ignored (no page replaced)');
+
+  // ---------- 9. Survey: a rejected file keeps what is loaded (2026-12-14 bug check) ----------
+  {
+    const rctx = await browser.newContext();
+    await rctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
+    const rp = await rctx.newPage();
+    const rerr = [];
+    rp.on('pageerror', (e) => rerr.push(e.message));
+    await rp.goto(site + 'app/#/survey');
+    const sv = rp.frameLocator('iframe[title="Customer Survey"]');
+    await sv.locator('#ticketSample').waitFor();
+    await rp.waitForFunction(() => document.querySelector('iframe[title="Customer Survey"]')?.contentDocument?.getElementById('ticketSample')?.onclick);
+    const rf = rp.frames().find((f) => f.url().includes('/customer-survey/'));
+    const dropOnDirectory = (name, text) => rf.evaluate(([n, t]) => { const dt = new DataTransfer(); dt.items.add(new File([t], n)); const el = document.getElementById('directory'); for (const type of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); }, [name, text]);
+    await sv.locator('#ticketSample').click();
+    await sv.locator('#directorySample').click();
+    await sv.locator('[data-group="NCC_EUC"]').check();
+    await sv.locator('#match').click();
+    await sv.locator('#review').waitFor({ state: 'visible' });
+    const row = sv.locator('#reviewRows tr').first();
+    await row.locator('[data-search]').fill('alex');
+    await row.locator('[data-choice]').selectOption('0');
+    await row.locator('[data-action=confirm]').click();
+    const counts = await sv.locator('#counts').innerText();
+    for (const [name, text, why] of [['notes.pdf', '%PDF', /Choose a CSV, TXT or Excel/], ['locked.xlsx', 'not a workbook', /unencrypted Excel Workbook/]]) {
+      await dropOnDirectory(name, text);
+      await rp.waitForTimeout(200);
+      const info = await sv.locator('#directoryInfo').innerText();
+      assert.match(info, why, name);
+      assert.match(info, /Still using Fictional directory\.$/, `${name}: the loaded directory is kept`);
+      assert.equal(await sv.locator('#counts').innerText(), counts, `${name}: review and confirmations kept`);
+    }
+    await sv.locator('#ticketFile').setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
+    await rp.waitForTimeout(200);
+    assert.match(await sv.locator('#ticketInfo').innerText(), /Still using Fictional tickets\.$/);
+    assert.equal(await sv.locator('#counts').innerText(), counts, 'a rejected BMC export keeps the review');
+    assert.ok(await sv.locator('#draft').isVisible(), 'draft section still there');
+    await dropOnDirectory('people.csv', 'Name,Email\nAlex Example,alex@example.com\n');
+    await rp.waitForFunction(() => /people\.csv · 1 rows/.test(document.querySelector('iframe[title="Customer Survey"]').contentDocument.getElementById('directoryInfo').textContent));
+    assert.ok(await sv.locator('#review').isHidden(), 'an accepted directory replaces the old one and clears the review');
+    assert.deepEqual(rerr, []);
+    await rctx.close();
+  }
+  ok('Survey: a rejected file (wrong type, locked .xlsx) keeps the loaded file, review and confirmations; a good drop replaces it');
+
+  // ---------- 10. Phones: Email and Survey fit the screen (2026-12-14 bug check) ----------
+  {
+    const pctx = await browser.newContext({ viewport: { width: 400, height: 820 } });
+    await pctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
+    const pp = await pctx.newPage();
+    for (const route of ['survey', 'email']) {
+      await pp.goto(site + 'app/#/' + route);
+      await pp.locator('iframe.tool-frame-ready').first().waitFor({ timeout: 10000 });
+      const m = await pp.evaluate(() => { const f = [...document.querySelectorAll('iframe')].find((x) => x.offsetParent); const r = f.getBoundingClientRect(); return { page: document.documentElement.scrollWidth, frameDoc: f.contentDocument.documentElement.scrollWidth, top: r.top, bottom: r.bottom, bar: document.querySelector('.tool-bar').getBoundingClientRect().height, vh: innerHeight }; });
+      assert.equal(m.page, 400, `${route}: no sideways scroll on a phone (${JSON.stringify(m)})`);
+      assert.ok(m.frameDoc <= 400, `${route}: page inside the frame fits (${m.frameDoc})`);
+      assert.equal(m.top, m.bar, `${route}: frame starts under the tool bar`);
+      assert.equal(m.bottom, m.vh, `${route}: frame fills the rest of the screen`);
+      assert.deepEqual(await pp.locator('.tool-tab').allInnerTexts(), ['WhatsApp', 'Email', 'Survey'], 'short tab labels');
+    }
+    await pctx.close();
+  }
+  ok('phones: Email and Survey sections fit 400px with a two-row tool bar and short tab labels');
 } finally {
   await browser.close();
   server.close();

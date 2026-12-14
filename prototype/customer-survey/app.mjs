@@ -28,14 +28,16 @@ function load(kind,name,sheets,raw=null){sources[kind]={name,sheets,raw};$(kind+
  }
  setTable(kind);}
 async function importFile(kind,file){
- const version=++versions[kind],info=$(kind+'Info');
- delete sources[kind];delete rawSources[kind];invalidate();
- $(kind+'Map').replaceChildren();$(kind+'Sheet').replaceChildren();$(kind+'Sheet').disabled=true;
- if(kind==='ticket')refreshScope(true);
+ // Nothing is replaced until the new file has been read and accepted: a rejected file
+ // keeps the current one, its column mapping, the review and every decision.
+ const version=++versions[kind],info=$(kind+'Info'),previous=sources[kind]?.name;
+ const still=()=>previous?' Still using '+previous+'.':'';
+ const isCsv=/\.(csv|txt)$/i.test(file.name);
+ let buffer=null;
  info.textContent='Reading '+file.name+'…';
  try{
   if(file.size>20*1024*1024)throw Error('Maximum file size is 20 MiB.');
-  const buffer=await file.arrayBuffer();
+  buffer=await file.arrayBuffer();
   if(version!==versions[kind])return;
   let sheets,raw=null;
   if(/\.xlsx$/i.test(file.name)||(kind==='directory'&&/\.xlxs$/i.test(file.name))){
@@ -46,14 +48,19 @@ async function importFile(kind,file){
    const rows=raw=>Object.fromEntries(book.SheetNames.map(name=>[name,XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',raw})]));
    sheets=rows(false);
    if(kind==='ticket')raw=rows(true); // Preserve Excel date serials.
-  }else if(/\.(csv|txt)$/i.test(file.name)){
-   rawSources[kind]={name:file.name,buffer};
+  }else if(isCsv){
    sheets={CSV:csvRows(decodeCsv(buffer,$(kind+'Encoding').value))};
   }else throw Error('Choose a CSV, TXT or Excel Workbook (.xlsx).');
+  // Accepted: now replace the current file.
+  if(isCsv)rawSources[kind]={name:file.name,buffer};else delete rawSources[kind];
+  delete sources[kind];invalidate();
   load(kind,file.name,sheets,raw);
  }catch(e){
   if(version!==versions[kind])return;
-  info.textContent=file.name+' — '+e.message;message(e.message,true);
+  // A CSV that cannot be decoded can be retried with another CSV encoding.
+  if(isCsv&&buffer)rawSources[kind]={name:file.name,buffer};
+  info.textContent=file.name+' — '+e.message+still();
+  message(e.message+still(),true);
  }
 }
 $('chooseDirectory').onclick=()=>$('directoryFile').click();
@@ -77,7 +84,10 @@ for(const kind of ['ticket','directory']){
   event.target.value=''; // Allow picking the same file again after editing it.
   importFile(kind,file);
  });
- $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;versions[kind]++;delete sources[kind];invalidate();try{load(kind,raw.name,{CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))});}catch(e){$(kind+'Info').textContent='File not loaded: choose another encoding.';$(kind+'Map').replaceChildren();message(e.message,true);}});
+ $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;versions[kind]++;let sheets;
+  // Decode first; a failed retry keeps whatever is loaded now.
+  try{sheets={CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))};}catch(e){const still=sources[kind]?.name?' Still using '+sources[kind].name+'.':'';$(kind+'Info').textContent=raw.name+' — '+e.message+still;message(e.message+still,true);return;}
+  delete sources[kind];invalidate();load(kind,raw.name,sheets);});
  $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();if(kind==='ticket')refreshScope(true);message('Mapping changed. Run matching again; previous decisions were cleared.');});
 }
 $('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','NCC_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','NCCS_EUC'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','NCC_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','NCC_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','NCC_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};

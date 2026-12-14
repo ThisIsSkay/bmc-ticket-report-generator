@@ -1,6 +1,26 @@
-BATON: Owner — integration/unified-app published to main on 2026-11-27 (owner approved: RD-01 to RD-03, survey Resolved-day/groups/BCC draft, header logo fixes); owner to check the live site
+BATON: Owner — survey bug-check fixes published to main on 2026-12-14 (standing instruction: push fixes live once the gate passes); owner to check the live site
 
 # Unified app merge — handoff
+
+## Customer Survey bug check in /app/ — 2026-12-14 (Claude)
+
+Owner asked for a bug check of the survey inside the unified app only.
+- B-1 (medium) Rejected file wiped loaded data: see
+  prototype/customer-survey/HANDOFF.md. Fixed in `app.mjs` (`importFile`,
+  encoding retry).
+- B-2 (medium) Phones: the WhatsApp page's global `body { min-width: 1180px }`
+  (src/index.css) and a one-line tool bar made every /app/ section scroll
+  sideways at phone width. Fixed: UnifiedApp sets `html[data-tool]`;
+  unified.css lifts the minimum for Email and Survey only and, below 760px,
+  gives those sections a two-row tool bar with short tab labels ("WhatsApp",
+  "Email", "Survey"; `short` in tools.ts) and `--tool-bar-h: 100px`. The
+  WhatsApp section is unchanged at every width.
+- Tests: verify-unified checks 9 and 10 (rejected files keep data; 400px fit);
+  check 9 fails on the previous code. verify-survey's broken-drop step now
+  expects the directory to be kept.
+- Gate: all suites, goldens except whatsapp-visual, all verify scripts pass.
+  whatsapp-visual fails in this container before and after the change
+  (Chromium rendering, as noted below); CI skips visual goldens.
 
 ## Customer directory uploads — 2026-12-14
 

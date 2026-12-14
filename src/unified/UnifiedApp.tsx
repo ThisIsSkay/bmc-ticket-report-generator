@@ -34,6 +34,8 @@ export function UnifiedApp() {
     setVisited((list) => (list.includes(tool) ? list : [...list, tool]))
     const current = TOOLS.find((item) => item.id === tool)
     document.title = `${current?.label ?? 'Tools'} · BMC Ticket Tools`
+    // Lets unified.css lift the WhatsApp page's desktop minimum width for the framed sections.
+    document.documentElement.dataset.tool = tool
   }, [tool])
 
   useEffect(() => {
@@ -67,12 +69,13 @@ export function UnifiedApp() {
           </div>
         </div>
         <nav className="tool-tabs" aria-label="Tools">
-          {TOOLS.map(({ id, label, description }) => {
+          {TOOLS.map(({ id, label, short, description }) => {
             const Icon = ICONS[id]
             return (
               <button key={id} type="button" className={id === tool ? 'tool-tab tool-tab-active' : 'tool-tab'} aria-current={id === tool ? 'page' : undefined} title={description} onClick={() => select(id)}>
                 <Icon size={16} strokeWidth={2.4} aria-hidden="true" />
-                <span>{label}</span>
+                <span className="tool-tab-label">{label}</span>
+                <span className="tool-tab-short">{short}</span>
               </button>
             )
           })}

@@ -46,6 +46,10 @@ required. Company, Department and Aliases are optional.
    each person once; at most 500 per draft. A confirmation shows the day, groups,
    recipient count, To and subject first; Cancel gives no file. Check the BCC line
    before sending.
+A file that cannot be used (wrong type, locked or broken workbook, over 20 MiB,
+   unreadable encoding) is rejected without touching what is loaded: the current
+   file, its mapping, the review and every confirmation stay, and the panel says
+   "Still using …".
 8. Clear all data when done. Reload also discards files and decisions. The To line,
    subject, link, message, group ticks and date order are remembered in this browser
    (key `bmc-customer-survey:settings:v1`); "Forget saved survey settings" removes them.
