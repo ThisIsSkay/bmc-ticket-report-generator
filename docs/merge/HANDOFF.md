@@ -2,6 +2,8 @@ BATON: Owner — integration/unified-app published to main on 2026-11-27 (owner 
 
 # Unified app merge — handoff
 
+2026-12-14 — Added the blank directory CSV download to Customer Survey on both routes. Matching and draft rules are unchanged. Local WhatsApp image references differed even on clean 7d1067b with Chromium 153. The before/after unified PNG and JPEG were byte-identical here. All nonvisual goldens passed. Reference files unchanged.
+
 Read this file and [PLAN.md](PLAN.md) before doing anything. Trust these files,
 not chat history. Keep this file current after every commit.
 

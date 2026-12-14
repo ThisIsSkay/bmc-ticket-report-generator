@@ -17,7 +17,7 @@ if (!existsSync(resolve(dist, 'index.html'))) throw new Error(`${dist} has no in
 // Only files the browser needs: no tests, docs, servers or package files.
 const PAGES = {
   'daily-email': ['index.html', 'app.mjs', 'style.css', 'lib', 'vendor', 'samples/fictional-tickets.csv'],
-  'customer-survey': ['index.html', 'app.mjs', 'style.css', 'lib', 'vendor'],
+  'customer-survey': ['customer-directory-template.csv', 'index.html', 'app.mjs', 'style.css', 'lib', 'vendor'],
 };
 
 for (const [page, entries] of Object.entries(PAGES)) {

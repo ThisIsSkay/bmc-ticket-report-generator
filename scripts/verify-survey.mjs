@@ -2,7 +2,16 @@ import {createRequire} from 'node:module';import assert from 'node:assert/strict
 const {chromium}=createRequire(import.meta.url)('playwright');
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});const page=await browser.newPage({acceptDownloads:true});const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));const base=process.env.SURVEY_URL||'http://127.0.0.1:4180/';page.on('request',r=>{if(new URL(r.url()).origin!==new URL(base).origin)external.push(r.url());});
 try{
- await page.goto(base);await page.locator('#ticketSample').click();await page.locator('#directorySample').click();await page.locator('#match').click();await page.locator('#review').waitFor({state:'visible'});
+ await page.goto(base);
+ const [template]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Download CSV template'}).click()]);
+ const header=readFileSync(await template.path(),'utf8');
+ assert.equal(header.replace(/^\uFEFF/,'').trim(),'Name,Email,Company,Department,Aliases');
+ const filled=header.trimEnd()+'\r\n"Example, Zoë",zoe@example.com,Example,Support,Zoe;Z\r\n';
+ await page.locator('#directoryFile').setInputFiles({name:template.suggestedFilename(),mimeType:'text/csv',buffer:Buffer.from(filled)});
+ await page.locator('#directory-alias').waitFor();
+ assert.deepEqual(await page.locator('#directoryMap select').evaluateAll(items=>items.map(item=>item.value)),['Name','Email','Company','Department','Aliases']);
+ assert.match(await page.locator('#directoryInfo').textContent(),/1 rows/);
+ await page.locator('#ticketSample').click();await page.locator('#directorySample').click();await page.locator('#match').click();await page.locator('#review').waitFor({state:'visible'});
  assert.equal(await page.locator('#reviewRows tr').count(),4);assert.match(await page.locator('#counts').textContent(),/0 confirmed/);assert.match(await page.locator('#reviewRows tr').nth(2).textContent(),/Ambiguous/);
  const first=page.locator('#reviewRows tr').first();await first.locator('[data-action=confirm]').click();assert.match(await page.locator('#message').textContent(),/Choose a directory/);
  await page.locator('#reviewRows tr').nth(1).locator('[data-search]').fill('jamie');await first.locator('[data-choice]').selectOption('0');assert.equal(await page.locator('#reviewRows tr').nth(1).locator('[data-search]').inputValue(),'jamie');await first.locator('[data-action=confirm]').click();assert.match(await page.locator('#confirmed').textContent(),/alex@example.com/);

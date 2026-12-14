@@ -1,5 +1,9 @@
 # Customer Survey handoff
 
+## 2026-12-14
+
+The directory panel links to a blank UTF-8 CSV. The survey browser check downloads it, fills a fictional row and verifies all five mappings. Keep the CSV in the stage-pages list.
+
 ## Resolved-day scope, groups and BCC draft — 2026-11-26
 
 Owner instructions (Claude, branch `integration/unified-app`, not on `main`):

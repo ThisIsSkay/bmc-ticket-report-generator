@@ -7,6 +7,10 @@ customers in BCC. It never sends email and keeps no survey history.
 
 ## Workflow
 
+Under **2 / Customer directory**, choose **Download CSV template**. Keep the
+headers, add one person per row and save as CSV UTF-8. Name and Email are
+required. Company, Department and Aliases are optional.
+
 1. Upload BMC CSV/TXT/XLSX and a customer directory CSV/TXT/XLSX, or use both
    fictional sample buttons. CSV supports UTF-8 and BOM-marked UTF-16, comma,
    semicolon and tab separators. Maximum 20 MiB and 100,000 rows per file. Select Windows-1252 explicitly for older Windows Excel CSVs that are not UTF-8; decoding errors now explain this choice. Empty trailing columns are ignored. The first usable worksheet is selected automatically, and original logical row numbers are retained.

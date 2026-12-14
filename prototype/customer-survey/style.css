@@ -10,3 +10,7 @@
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 #scopeSummary{font-weight:600}
 #scopeProblem:empty{display:none}@media(max-width:800px){.imports,.scope-grid{grid-template-columns:1fr}main{padding:12px}header{align-items:flex-start}h1{font-size:25px}}
+
+.directory-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 16px}
+.directory-heading h2{margin-bottom:0}
+.directory-heading a{color:inherit;font-weight:600;text-underline-offset:3px}
