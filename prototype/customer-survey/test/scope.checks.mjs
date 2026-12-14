@@ -2,7 +2,7 @@
 // optional Assigned Group ticks. Fictional data only.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {tableFromRows} from '../lib/import.mjs';
-import {parseDay,detectDateOrder,prepareScope,groupCounts,scopedIndexes,scopeProblem,isResolved} from '../lib/scope.mjs';
+import {isEucGroup,parseDay,detectDateOrder,prepareScope,groupCounts,scopedIndexes,scopeProblem,isResolved} from '../lib/scope.mjs';
 
 const MAP={status:'Status',resolved:'Resolved Date',group:'Assigned Group'};
 const table=tableFromRows([
@@ -35,11 +35,12 @@ test('the chosen day and the ticked groups decide the rows, in source order',()=
  assert.deepEqual(groupCounts(prep,'2026-11-10'),[{name:'',count:1},{name:'EXAMPLE_EUC',count:1},{name:'EXAMPLE_NETWORK',count:1}]);
  assert.deepEqual(groupCounts(prep,'2026-11-09'),[{name:'',count:0},{name:'EXAMPLE_EUC',count:1},{name:'EXAMPLE_NETWORK',count:0}]);
 });
-test('without an Assigned Group column every Resolved ticket of the day is in scope',()=>{
+test('a missing Assigned Group column cannot widen a restricted selection',()=>{
  const prep=prepareScope(table.rows,{...MAP,group:''});
  assert.equal(prep.hasGroups,false);
- assert.equal(scopedIndexes(prep,'2026-11-10',['EXAMPLE_EUC']).length,3,'saved group ticks are ignored when the column is not mapped');
- assert.equal(scopeProblem(prep,'2026-11-10',[]),'');
+ assert.deepEqual(scopedIndexes(prep,'2026-11-10',['EXAMPLE_EUC']),[]);
+ assert.equal(scopedIndexes(prep,'2026-11-10',null).length,3);
+ assert.match(scopeProblem(prep,'2026-11-10',[]),/Map Assigned Group/);
 });
 test('problems are explained before matching',()=>{
  assert.match(scopeProblem(prepareScope(table.rows,{...MAP,resolved:''}),'',null),/Map Ticket status and Resolved date/);
@@ -82,4 +83,9 @@ test('XLSX date cells use the raw serial, not the displayed text',()=>{
  const serial=(Date.UTC(2026,10,10)-Date.UTC(1899,11,30))/86400000+0.3958;
  const prep=prepareScope(rows,{status:'Status',resolved:'Resolved Date'},[serial]);
  assert.equal(prep.needsOrder,false);assert.deepEqual(prep.days,['2026-11-10']);
+});
+
+test('only exact EUC group names qualify, including case variants',()=>{
+ const names=['NCC_EUC','NCCS_EUC','euc','NCC_NETWORK','NON_EUC','NCC_EUC_OLD','', 'SYSTEM'];
+ assert.deepEqual(names.filter(isEucGroup),['NCC_EUC','NCCS_EUC','euc']);
 });

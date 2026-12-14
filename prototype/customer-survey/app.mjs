@@ -1,11 +1,11 @@
 import {decodeCsv,csvRows,tableFromRows} from './lib/import.mjs';
 import {directory,requestsFromRows,matchBatch,exact} from './lib/match.mjs';
-import {prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabel} from './lib/scope.mjs';
+import {isEucGroup,prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabel} from './lib/scope.mjs';
 import {uniqueRecipients,draftProblem,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
 import {loadSettings,saveSettings,forgetSettings} from './lib/settings.mjs';
 const $=id=>document.getElementById(id),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],company:['Customer Company','Company','Organization'],department:['Department'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],email:['Email','Email Address','Mail'],company:['Company','Organization'],department:['Department'],alias:['Aliases','Alias','Preferred Name']}};
-const labels={name:'Name (required)',email:'Email (required)',ticket:'Ticket ID (optional)',company:'Company / organisation (optional)',department:'Department (optional)',status:'Ticket status (required for the survey)',resolved:'Resolved date (required for the survey)',group:'Assigned group (optional, to choose groups)',alias:'Explicit aliases, separated by ; or | (optional)'};
+const labels={name:'Name (required)',email:'Email (required)',ticket:'Ticket ID (optional)',company:'Company / organisation (optional)',department:'Department (optional)',status:'Ticket status (required for the survey)',resolved:'Resolved date (required for the survey)',group:'Assigned group (required for EUC)',alias:'Explicit aliases, separated by ; or | (optional)'};
 let sources={},results=[],entries=[],decisions=new Map(),chosen=new Map(),searches=new Map(),rawSources={},generation=0,activeWorker=null,cancelMatching=null,page=0,versions={ticket:0,directory:0};
 // Only draft text, group ticks and date order are remembered (lib/settings.mjs); never ticket or customer data.
 const store=(()=>{try{return window.localStorage}catch{return null}})();
@@ -22,7 +22,7 @@ raw=Object.fromEntries(book.SheetNames.map(name=>[name,globalThis.XLSX.utils.she
  $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;versions[kind]++;delete sources[kind];invalidate();try{load(kind,raw.name,{CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))});}catch(e){$(kind+'Info').textContent='File not loaded: choose another encoding.';$(kind+'Map').replaceChildren();message(e.message,true);}});
  $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();if(kind==='ticket')refreshScope(true);message('Mapping changed. Run matching again; previous decisions were cleared.');});
 }
-$('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','EXAMPLE_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','EXAMPLE_NETWORK'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','EXAMPLE_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','EXAMPLE_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','EXAMPLE_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};
+$('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','NCC_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','NCCS_EUC'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','NCC_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','NCC_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','NCC_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};
 $('directorySample').onclick=()=>{versions.directory++;delete rawSources.directory;load('directory','Fictional directory',{Sample:[['Name','Email','Company','Department'],['Alex Example','alex@example.com','Example Company','Support'],['Jamie Example','jamie@example.com','Example Company','Finance'],['Chris Example','chris.one@example.com','Example Company','Support'],['Chris Example','chris.two@example.com','Example Company','Finance']]});};
 $('match').onclick=async()=>{let runId;try{invalidate();runId=generation;const tm=mapping('ticket'),dm=mapping('directory');if(!tm.name||!dm.name||!dm.email)throw Error('Map requester name, directory name and directory email first.');if(dm.name===dm.email)throw Error('Name and email must use different columns.');const groups=activeGroups(),problem=scopeProblem(scope.prep||{ready:false,reason:'Load a BMC export first.'},scope.day,groups);if(problem)throw Error(problem);const table=sources.ticket.table,picked=scopedIndexes(scope.prep,scope.day,groups),byIndex=new Map(scope.prep.tickets.map(t=>[t.index,t]));scope.meta=picked.map(i=>byIndex.get(i));const data=directory(sources.directory.table.rows,dm);entries=data.entries;const requests=requestsFromRows(picked.map(i=>table.rows[i]),tm,picked.map(i=>table.rowNumbers[i]));message(`Matching ${requests.length} ticket rows resolved on ${scope.day} against ${entries.length} directory records… You can clear or replace files to cancel.`);$('match').disabled=true;results=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('./lib/worker.mjs',import.meta.url),{type:'module'});activeWorker=worker;cancelMatching=()=>reject(Error('Matching cancelled.'));worker.onmessage=event=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;if(event.data.error)reject(Error(event.data.error));else resolve(event.data.results);};worker.onerror=()=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;reject(Error('Matching worker failed. Narrow the files and try again.'));};worker.postMessage({requests,entries});});if(runId!==generation)return;$('validation').hidden=false;$('validationSummary').textContent=`${entries.length} directory records; ${data.duplicates} identical duplicate rows merged; ${data.invalid} invalid records cannot be confirmed.`;$('validationRows').innerHTML=entries.filter(e=>e.warnings.length).slice(0,100).map(e=>`<p>${escape(e.name)} — ${escape(e.email)}: ${escape(e.warnings.join('; '))}</p>`).join('')+(entries.filter(e=>e.warnings.length).length>100?'<p>First 100 warnings shown. Correct the directory and re-upload.</p>':'');$('review').hidden=false;message('Review every recipient before confirming. No one has been automatically confirmed.');render();}catch(e){if(runId===generation)message(e.message,true);}finally{if(runId===generation)$('match').disabled=false;}};
 function candidateOptions(r,query=''){
@@ -44,7 +44,10 @@ $('filter').onchange=()=>{page=0;render();};$('previous').onclick=()=>{page--;re
 $('clear').onclick=()=>{for(const kind of ['ticket','directory']){versions[kind]++;$(kind+'File').value='';$(kind+'Encoding').value='auto';$(kind+'Sheet').replaceChildren();$(kind+'Sheet').disabled=true;$(kind+'Header').value='1';$(kind+'Map').replaceChildren();$(kind+'Info').textContent='No file loaded.';}sources={};rawSources={};invalidate();refreshScope(false);message('All uploaded data and decisions cleared.');};
 
 // ---- Survey scope: status Resolved, Resolved date on the chosen day, ticked Assigned Groups ----
-function activeGroups(){return scope.prep?.hasGroups?settings.groups:null;}
+function activeGroups(){
+ // Older settings can include other teams or All. Never inherit those recipients.
+ return (settings.groups||[]).filter(isEucGroup);
+}
 function resolvedValues(){const source=sources.ticket,table=source?.table;if(!table)return [];const column=mapping('ticket').resolved,raw=source.raw?.[$('ticketSheet').value],index=table.headers.indexOf(column);
  return table.rows.map((row,i)=>{const value=raw&&index>=0?raw[table.rowNumbers[i]-1]?.[index]:undefined;return typeof value==='number'?value:row[column];});}
 function refreshScope(resetDay){
@@ -54,20 +57,31 @@ function refreshScope(resetDay){
  if(resetDay||!scope.day)scope.day=scope.prep.latest||'';
  $('scope').hidden=false;$('scopeDay').value=scope.day;$('dateOrder').value=settings.dateOrder;
  $('dateOrderRow').hidden=!(scope.prep.ready&&(['ambiguous','conflict'].includes(scope.prep.detected)||settings.dateOrder!=='auto'));
- const groups=activeGroups(),legend='<legend>Assigned groups</legend>';
- if(!scope.prep.ready)$('scopeGroups').innerHTML=legend;
- else if(!scope.prep.hasGroups)$('scopeGroups').innerHTML=legend+'<p class="hint">No Assigned group column is mapped, so every Resolved ticket of the day is included.</p>';
- else{const counts=groupCounts(scope.prep,scope.day),missing=(settings.groups||[]).filter(g=>!counts.some(c=>c.name===g));
-  $('scopeGroups').innerHTML=legend+`<label><input type="checkbox" id="allGroups" ${groups===null?'checked':''}>All groups</label>`
-   +counts.map(g=>`<label><input type="checkbox" data-group="${escape(g.name)}" ${groups===null||groups.includes(g.name)?'checked':''} ${groups===null?'disabled':''}>${escape(groupLabel(g.name))}<small>${g.count} on this day</small></label>`).join('')
-   +(missing.length?`<p class="hint">Remembered groups not in this export: ${escape(missing.map(groupLabel).join(', '))}</p>`:'');}
+ const groups=activeGroups(),legend='<legend>EUC assigned groups</legend>';
+ const counts=groupCounts(scope.prep,scope.day).filter(g=>isEucGroup(g.name));
+ const missing=groups.filter(name=>!counts.some(g=>g.name===name));
+ $('scopeGroups').innerHTML=legend;
+ if(scope.prep.ready&&scope.prep.hasGroups){
+  $('scopeGroups').innerHTML+=counts.length
+   ? counts.map(g=>`<label><input type="checkbox" data-group="${escape(g.name)}" ${groups.includes(g.name)?'checked':''}>${escape(g.name)}<small>${g.count} on this day</small></label>`).join('')
+   : '<p class="hint">No Resolved tickets in EUC, NCC_EUC or NCCS_EUC were found in this export.</p>';
+  if(missing.length)$('scopeGroups').innerHTML+=`<p class="hint">Saved groups absent from this export: ${escape(missing.join(', '))}</p>`;
+ }
  const picked=scope.prep.ready?scopedIndexes(scope.prep,scope.day,groups):[],plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
- $('scopeSummary').textContent=scope.prep.ready?`${plural(picked.length,'ticket')} resolved on ${scope.day||'(no day chosen)'}${groups===null?' in all groups':' in '+(groups.length?groups.map(groupLabel).join(', '):'no group')} will be matched. The export has ${plural(scope.prep.resolvedCount,'Resolved ticket')}${scope.prep.unreadable?`; ${scope.prep.unreadable} without a readable Resolved date (left out)`:''}.`:'';
+ $('scopeSummary').textContent=scope.prep.ready?`${plural(picked.length,'ticket')} resolved on ${scope.day||'(no day chosen)'}${' in '+(groups.length?groups.map(groupLabel).join(', '):'no group')} will be matched. The export has ${plural(scope.prep.resolvedCount,'Resolved ticket')}${scope.prep.unreadable?`; ${scope.prep.unreadable} without a readable Resolved date (left out)`:''}.`:'';
  $('scopeProblem').textContent=scopeProblem(scope.prep,scope.day,groups);
 }
 $('scopeDay').addEventListener('change',()=>{scope.day=$('scopeDay').value;invalidate();refreshScope(false);message('Survey day changed. Find matches again; previous decisions were cleared.');});
 $('dateOrder').addEventListener('change',()=>{settings.dateOrder=$('dateOrder').value;remember();invalidate();refreshScope(true);message('Date order changed. Check the survey day, then find matches.');});
-$('scopeGroups').addEventListener('change',event=>{const input=event.target;if(input.id==='allGroups')settings.groups=input.checked?null:[];else if(input.dataset.group!==undefined){const set=new Set(settings.groups||[]);if(input.checked)set.add(input.dataset.group);else set.delete(input.dataset.group);settings.groups=[...set];}else return;remember();invalidate();refreshScope(false);message('Groups changed. Find matches again; previous decisions were cleared.');});
+$('scopeGroups').addEventListener('change',event=>{
+ const input=event.target,name=input.dataset.group;
+ if(!name||!isEucGroup(name))return;
+ const set=new Set(activeGroups());
+ if(input.checked)set.add(name);else set.delete(name);
+ settings.groups=[...set];remember();invalidate();refreshScope(false);
+ for(const field of $('scopeGroups').querySelectorAll('input'))if(field.dataset.group===name)field.focus();
+ message('Groups changed. Find matches again. Previous decisions were cleared.');
+});
 
 // ---- Survey draft: one unsent draft, confirmed recipients in BCC; nothing is sent ----
 const draftFields={draftTo:'to',draftSubject:'subject',draftLink:'link',draftMessage:'message'};
@@ -79,7 +93,7 @@ function draftNotice(text,error=false){$('draftStatus').textContent=text;$('draf
 function downloadDraft(kind){
  const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);return;}
  const groups=activeGroups();
- if(!confirm(['Create an unsent survey draft?','',`Tickets resolved on ${scope.day} · Groups: ${groups===null?'All groups':groups.map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'','Customers will not see each other\'s addresses. Nothing is sent: check the draft in Outlook, then send it yourself.'].join('\n')))return;
+ if(!confirm(['Create an unsent survey draft?','',`Tickets resolved on ${scope.day} · Groups: ${groups.map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'','Customers will not see each other\'s addresses. Nothing is sent: check the draft in Outlook, then send it yourself.'].join('\n')))return;
  const content=kind==='eml'?renderSurveyEml({...d,bcc:d.recipients}):renderSurveyPs1({...d,bcc:d.recipients});
  const url=URL.createObjectURL(new Blob([content],{type:kind==='eml'?'message/rfc822':'text/plain;charset=utf-8'})),a=document.createElement('a');
  a.href=url;a.download=draftFilename(scope.day,kind);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);

@@ -20,8 +20,11 @@ required. Company, Department and Aliases are optional.
    Alias values must be separated with semicolons or vertical bars.
 3. Survey tickets: status **Resolved** only (Closed, Cancelled and open tickets
    are left out) with a Resolved date on the chosen day, which starts on the
-   latest Resolved date in the export. Tick Assigned Groups (e.g. your EUC and
-   Network groups) or keep All groups. XLSX date cells are read from their stored
+   latest Resolved date in the export. Under **EUC assigned groups**, tick the groups you want.
+   The tool recognises EUC, NCC_EUC and NCCS_EUC as whole names, ignoring case.
+   Only requesters of tickets in the ticked groups can reach review. Map the
+   Assigned Group column before matching. The tool remembers your ticks and
+   ignores older All groups and non-EUC selections. XLSX date cells are read from their stored
    value, so the display format does not matter; for CSV dates such as 03/04/2026
    the page asks whether they are day-first or month-first unless the file shows it.
    Changing the day, groups or date order clears matches and decisions.

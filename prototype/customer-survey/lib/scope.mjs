@@ -9,6 +9,8 @@ const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
 const SLASH = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/;
 
 export const isResolved = (status) => String(status ?? '').trim().toLowerCase() === 'resolved';
+// Match complete team names only. A substring like NON_EUC must never qualify.
+export const isEucGroup = name => /^(?:NCC_|NCCS_)?EUC$/i.test(name.trim());
 export const groupLabel = (group) => group || '(no assigned group)';
 
 function day(y, m, d) {
@@ -95,8 +97,8 @@ export function groupCounts(prep, chosenDay) {
 
 /** Indexes of the rows in scope, in source order. */
 export function scopedIndexes(prep, chosenDay, groups = null) {
-  if (!prep.ready || !chosenDay) return [];
-  return prep.tickets.filter((t) => t.day === chosenDay && (groups === null || !prep.hasGroups || groups.includes(t.group))).map((t) => t.index);
+  if (!prep.ready || !chosenDay || (!prep.hasGroups && groups !== null)) return [];
+  return prep.tickets.filter((t) => t.day === chosenDay && (groups === null || groups.includes(t.group))).map((t) => t.index);
 }
 
 /** Why matching cannot start yet, or '' when the scope is usable. */
@@ -107,7 +109,8 @@ export function scopeProblem(prep, chosenDay, groups = null) {
     : 'Resolved dates such as 03/04/2026 could be day-first or month-first. Choose the date order.';
   if (!prep.resolvedCount) return 'This export has no tickets with status Resolved.';
   if (!chosenDay) return 'Choose the resolved day.';
-  if (prep.hasGroups && Array.isArray(groups) && !groups.length) return 'No assigned group is selected. Tick at least one group, or All groups.';
+  if (!prep.hasGroups && groups !== null) return 'Map Assigned Group in the BMC export before matching customers by group.';
+  if (prep.hasGroups && Array.isArray(groups) && !groups.length) return 'No assigned group is selected. Tick an EUC group to continue.';
   if (!scopedIndexes(prep, chosenDay, groups).length) return `No Resolved tickets on ${chosenDay} in the selected groups.`;
   return '';
 }

@@ -2,6 +2,15 @@ BATON: Owner — integration/unified-app published to main on 2026-11-27 (owner 
 
 # Unified app merge — handoff
 
+## EUC customer survey — 2026-12-14
+
+Survey review now requires an Assigned Group mapping and an explicit EUC
+selection. The recognised names are EUC, NCC_EUC and NCCS_EUC (case insensitive).
+Old All and non-EUC selections cannot expand the scope. The resolved day,
+recipient confirmation and BCC-only draft rules are unchanged. The existing
+WhatsApp image discrepancy is tracked below. Use the clean local build for
+a before/after comparison without updating the recorded images.
+
 2026-12-14 — Added the blank directory CSV download to Customer Survey on both routes. Matching and draft rules are unchanged. Local WhatsApp image references differed even on clean 7d1067b with Chromium 153. The before/after unified PNG and JPEG were byte-identical here. All nonvisual goldens passed. Reference files unchanged.
 
 Read this file and [PLAN.md](PLAN.md) before doing anything. Trust these files,

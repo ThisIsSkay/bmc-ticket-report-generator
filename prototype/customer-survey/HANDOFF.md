@@ -1,5 +1,14 @@
 # Customer Survey handoff
 
+## EUC customer survey — 2026-12-14
+
+Survey review now requires an Assigned Group mapping and an explicit EUC
+selection. The recognised names are EUC, NCC_EUC and NCCS_EUC (case insensitive).
+Old All and non-EUC selections cannot expand the scope. The resolved day,
+recipient confirmation and BCC-only draft rules are unchanged. The existing
+WhatsApp image discrepancy is tracked below. Use the clean local build for
+a before/after comparison without updating the recorded images.
+
 ## 2026-12-14
 
 The directory panel links to a blank UTF-8 CSV. The survey browser check downloads it, fills a fictional row and verifies all five mappings. Keep the CSV in the stage-pages list.

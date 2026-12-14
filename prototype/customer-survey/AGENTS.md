@@ -2,7 +2,7 @@
 
 Read HANDOFF.md and README.md. Owner rules (2026-11-26): the survey covers tickets
 with status exactly Resolved whose Resolved date is the chosen day (default: latest),
-optionally narrowed by ticked Assigned Group values; the output is ONE unsent Outlook
+restricted to explicitly ticked EUC Assigned Group values (2026-12-14); the output is ONE unsent Outlook
 draft (.eml or Classic Outlook .ps1) with confirmed recipients in BCC only. Never
 send, never put customers in To or Cc, no automatic confirmation, no cooldown or
 other eligibility rules without a new owner instruction. Every recipient requires

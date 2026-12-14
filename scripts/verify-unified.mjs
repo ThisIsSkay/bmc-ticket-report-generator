@@ -109,17 +109,18 @@ try {
   await surveyFrame.waitForFunction(() => document.documentElement.classList.contains('bmc-embedded'));
   await survey.locator('#ticketSample').click();
   await survey.locator('#directorySample').click();
+  await survey.locator('[data-group="NCC_EUC"]').check();
   await survey.locator('#match').click();
   await survey.locator('#reviewRows tr').first().waitFor();
   const rows = await survey.locator('#reviewRows tr').count();
-  assert.equal(rows, 4);
+  assert.equal(rows, 2);
   assert.equal(await survey.locator('footer').isVisible(), false, 'footer links to separate pages are hidden inside /app/');
-  ok('Survey section: themed, fictional samples match into 4 review rows');
+  ok('Survey section: themed, only two selected EUC tickets reach review');
 
   // ---------- 4. Switching keeps state; theme follows everywhere ----------
   await page.locator('.tool-tab', { hasText: 'WhatsApp Report' }).click();
   await page.locator('.tool-tab', { hasText: 'Customer Survey' }).click();
-  assert.equal(await survey.locator('#reviewRows tr').count(), 4, 'survey review survives switching');
+  assert.equal(await survey.locator('#reviewRows tr').count(), 2, 'survey review survives switching');
   await page.locator('.tool-tab', { hasText: 'Email Reports' }).click();
   await email.locator('#result').waitFor({ state: 'visible', timeout: 5000 }); // the section shows after the hash change
   assert.equal(await emailFrame.evaluate(() => document.getElementById('emailFrame').srcdoc.length > 0), true, 'email report survives switching');
