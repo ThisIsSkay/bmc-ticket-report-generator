@@ -14,11 +14,69 @@ const remember=()=>saveSettings(store,settings);
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}
 function invalidate(){generation++;if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);}
 function mapping(kind){return Object.fromEntries(Object.keys(fields[kind]).map(key=>[key,$(`${kind}-${key}`).value]));}
-function setTable(kind){invalidate();const source=sources[kind];if(!source)return;try{source.table=tableFromRows(source.sheets[$(kind+'Sheet').value],Number($(kind+'Header').value)-1);$(kind+'Map').innerHTML=Object.entries(fields[kind]).map(([key,aliases])=>{const selected=source.table.headers.find(h=>aliases.some(a=>exact(a)===exact(h)))||'';return `<label>${escape(labels[key])}<select id="${kind}-${key}"><option value="">Choose column</option>${source.table.headers.map(h=>`<option ${h===selected?'selected':''} value="${escape(h)}">${escape(h)}</option>`).join('')}</select></label>`;}).join('');$(kind+'Info').textContent=`${source.name} · ${source.table.rows.length} rows`;if(source.table.rows.length>100000)throw Error('Maximum 100,000 rows per file. Narrow the export.');message('Check column mappings, then find matches.');}catch(e){source.table=null;$(kind+'Map').replaceChildren();$(kind+'Info').textContent=source.name+' — choose a worksheet/header row to continue.';message(e.message,true);}invalidate();if(kind==='ticket')refreshScope(true);}
-function load(kind,name,sheets,raw=null){sources[kind]={name,sheets,raw};$(kind+'Sheet').innerHTML=Object.keys(sheets).map(s=>`<option value="${escape(s)}">${escape(s)}</option>`).join('');$(kind+'Sheet').value=Object.keys(sheets).find(name=>sheets[name].filter(row=>row.some(v=>String(v??'').trim())).length>1&&sheets[name].some(row=>row.filter(v=>String(v??'').trim()).length>=2))||Object.keys(sheets).find(name=>sheets[name].some(row=>row.some(v=>String(v??'').trim())))||Object.keys(sheets)[0];$(kind+'Sheet').disabled=Object.keys(sheets).length<2;$(kind+'Header').value='1';setTable(kind);}
+function setTable(kind){invalidate();const source=sources[kind];if(!source)return;try{source.table=tableFromRows(source.sheets[$(kind+'Sheet').value],Number($(kind+'Header').value)-1);$(kind+'Map').innerHTML=Object.entries(fields[kind]).map(([key,aliases])=>{const selected=source.table.headers.find(h=>aliases.some(a=>exact(a)===exact(h)))||'';return `<label>${escape(labels[key])}<select id="${kind}-${key}"><option value="">Choose column</option>${source.table.headers.map(h=>`<option ${h===selected?'selected':''} value="${escape(h)}">${escape(h)}</option>`).join('')}</select></label>`;}).join('');$(kind+'Info').textContent=`${source.name} · ${source.table.rows.length} rows`;if(source.table.rows.length>100000)throw Error('Maximum 100,000 rows per file. Narrow the export.');message('Check column mappings, then find matches.');}catch(e){source.table=null;$(kind+'Map').replaceChildren();$(kind+'Info').textContent=source.name+' — '+e.message+' Check the worksheet and header row.';message(e.message,true);}invalidate();if(kind==='ticket')refreshScope(true);}
+function load(kind,name,sheets,raw=null){sources[kind]={name,sheets,raw};$(kind+'Sheet').innerHTML=Object.keys(sheets).map(s=>`<option value="${escape(s)}">${escape(s)}</option>`).join('');$(kind+'Sheet').value=Object.keys(sheets).find(name=>sheets[name].filter(row=>row.some(v=>String(v??'').trim())).length>1&&sheets[name].some(row=>row.filter(v=>String(v??'').trim()).length>=2))||Object.keys(sheets).find(name=>sheets[name].some(row=>row.some(v=>String(v??'').trim())))||Object.keys(sheets)[0];$(kind+'Sheet').disabled=Object.keys(sheets).length<2;$(kind+'Header').value='1';
+ if(kind==='directory'&&/\.(xlsx|xlxs)$/i.test(name)){
+  // Skip cover sheets and title rows when both directory headings are clear.
+  for(const [sheet,rows] of Object.entries(sheets)){
+   const index=rows.slice(0,30).findIndex(row=>{
+    const headers=new Set(row.map(exact));
+    return ['name','email'].every(key=>fields.directory[key].some(alias=>headers.has(exact(alias))));
+   });
+   if(index>=0&&index+1<rows.length){$('directorySheet').value=sheet;$('directoryHeader').value=String(index+1);break;}
+  }
+ }
+ setTable(kind);}
+async function importFile(kind,file){
+ const version=++versions[kind],info=$(kind+'Info');
+ delete sources[kind];delete rawSources[kind];invalidate();
+ $(kind+'Map').replaceChildren();$(kind+'Sheet').replaceChildren();$(kind+'Sheet').disabled=true;
+ if(kind==='ticket')refreshScope(true);
+ info.textContent='Reading '+file.name+'…';
+ try{
+  if(file.size>20*1024*1024)throw Error('Maximum file size is 20 MiB.');
+  const buffer=await file.arrayBuffer();
+  if(version!==versions[kind])return;
+  let sheets,raw=null;
+  if(/\.xlsx$/i.test(file.name)||(kind==='directory'&&/\.xlxs$/i.test(file.name))){
+   const bytes=new Uint8Array(buffer);
+   if(kind==='directory'&&(bytes[0]!==0x50||bytes[1]!==0x4b))throw Error('Open the file in Excel and save an unencrypted Excel Workbook (.xlsx).');
+   if(!globalThis.XLSX)throw Error('Excel reader unavailable. Reload the page or save as CSV UTF-8.');
+   const book=XLSX.read(buffer,{type:'array',cellDates:false});
+   const rows=raw=>Object.fromEntries(book.SheetNames.map(name=>[name,XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',raw})]));
+   sheets=rows(false);
+   if(kind==='ticket')raw=rows(true); // Preserve Excel date serials.
+  }else if(/\.(csv|txt)$/i.test(file.name)){
+   rawSources[kind]={name:file.name,buffer};
+   sheets={CSV:csvRows(decodeCsv(buffer,$(kind+'Encoding').value))};
+  }else throw Error('Choose a CSV, TXT or Excel Workbook (.xlsx).');
+  load(kind,file.name,sheets,raw);
+ }catch(e){
+  if(version!==versions[kind])return;
+  info.textContent=file.name+' — '+e.message;message(e.message,true);
+ }
+}
+$('chooseDirectory').onclick=()=>$('directoryFile').click();
+const directoryPanel=$('directory');
+directoryPanel.addEventListener('dragover',event=>{
+ if(!event.dataTransfer?.types.includes('Files'))return;
+ event.preventDefault();event.dataTransfer.dropEffect='copy';directoryPanel.classList.add('dragging');
+});
+directoryPanel.addEventListener('dragleave',event=>{
+ if(!directoryPanel.contains(event.relatedTarget))directoryPanel.classList.remove('dragging');
+});
+directoryPanel.addEventListener('drop',event=>{
+ event.preventDefault();directoryPanel.classList.remove('dragging');
+ const files=event.dataTransfer.files;
+ if(files.length!==1){message('Drop one directory file at a time.',true);$('directoryInfo').textContent='Drop one directory file at a time. '+(sources.directory?.name?'Still using '+sources.directory.name:'No file loaded.');return;}
+ importFile('directory',files[0]);
+});
 for(const kind of ['ticket','directory']){
- $(kind+'File').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;const version=++versions[kind];delete sources[kind];delete rawSources[kind];invalidate();$(kind+'Map').replaceChildren();$(kind+'Info').textContent='Reading file…';try{if(file.size>20*1024*1024)throw Error('Maximum file size is 20 MiB.');const buffer=await file.arrayBuffer();if(version!==versions[kind])return;rawSources[kind]={name:file.name,buffer};let sheets,raw=null;if(/\.xlsx$/i.test(file.name)){const book=globalThis.XLSX.read(buffer,{type:'array',cellDates:false});sheets=Object.fromEntries(book.SheetNames.map(name=>[name,globalThis.XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',raw:false})]));// Raw cell values too: date cells are Excel serial numbers, so the Resolved day never depends on the display format.
-raw=Object.fromEntries(book.SheetNames.map(name=>[name,globalThis.XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',raw:true})]));}else if(/\.(csv|txt)$/i.test(file.name))sheets={CSV:csvRows(decodeCsv(buffer,$(kind+'Encoding').value))};else throw Error('Choose a CSV, TXT or XLSX file.');load(kind,file.name,sheets,raw);}catch(e){if(version===versions[kind]){$(kind+'Info').textContent='File not loaded.';message(e.message,true);}}finally{if(version===versions[kind])event.target.value='';}});
+ $(kind+'File').addEventListener('change',event=>{
+  const file=event.target.files[0];if(!file)return;
+  event.target.value=''; // Allow picking the same file again after editing it.
+  importFile(kind,file);
+ });
  $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;versions[kind]++;delete sources[kind];invalidate();try{load(kind,raw.name,{CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))});}catch(e){$(kind+'Info').textContent='File not loaded: choose another encoding.';$(kind+'Map').replaceChildren();message(e.message,true);}});
  $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();if(kind==='ticket')refreshScope(true);message('Mapping changed. Run matching again; previous decisions were cleared.');});
 }

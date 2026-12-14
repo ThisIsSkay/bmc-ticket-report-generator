@@ -1,5 +1,12 @@
 # Customer Survey handoff
 
+## Customer directory uploads — 2026-12-14
+
+The directory panel accepts a file from the picker or a drop. It shows the
+filename, import errors and row count next to the button. Excel directory
+imports look for both headings across sheets before falling back to manual
+mapping. The survey browser check exercises both routes and malformed files.
+
 ## EUC customer survey — 2026-12-14
 
 Survey review now requires an Assigned Group mapping and an explicit EUC

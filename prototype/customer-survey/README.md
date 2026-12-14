@@ -7,7 +7,9 @@ customers in BCC. It never sends email and keeps no survey history.
 
 ## Workflow
 
-Under **2 / Customer directory**, choose **Download CSV template**. Keep the
+Under **2 / Customer directory**, click **Choose directory file** or drop one XLSX, CSV or TXT file anywhere in that panel. Check the displayed filename, row count and column mappings. For Excel the tool looks for Name and Email headings in the first 30 rows of each sheet. You can also select the worksheet and header row manually.
+
+To start from a blank file, choose **Download CSV template**. Keep the
 headers, add one person per row and save as CSV UTF-8. Name and Email are
 required. Company, Department and Aliases are optional.
 

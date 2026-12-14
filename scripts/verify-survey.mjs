@@ -3,6 +3,30 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});const page=await browser.newPage({acceptDownloads:true});const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));const base=process.env.SURVEY_URL||'http://127.0.0.1:4180/';page.on('request',r=>{if(new URL(r.url()).origin!==new URL(base).origin)external.push(r.url());});
 try{
  await page.goto(base);
+ const workbook=await page.evaluate(()=>{
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Cover','Instructions'],['1','See contacts']]),'Cover');
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Directory'],['Full Name','Email Address'],['Alex Example','alex@example.com']]),'Contacts');
+  return [...new Uint8Array(XLSX.write(book,{type:'array',bookType:'xlsx'}))];
+ });
+ const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#chooseDirectory').click()]);
+ await picker.setFiles({name:'contacts.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(workbook)});
+ await page.locator('#directory-email').waitFor();
+ assert.equal(await page.locator('#directorySheet').inputValue(),'Contacts');
+ assert.equal(await page.locator('#directoryHeader').inputValue(),'2');
+ assert.equal(await page.locator('#directory-email').inputValue(),'Email Address');
+ const drop=async(name,bytes)=>page.locator('#directory').evaluate((panel,{name,bytes})=>{
+  const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],name));
+  return ['dragover','drop'].map(type=>!panel.dispatchEvent(new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true})));
+ },{name,bytes});
+ for(const name of ['drop.xlsx','typo.xlxs']){
+  assert.deepEqual(await drop(name,workbook),[true,true]);
+  await page.waitForFunction(file=>document.getElementById('directoryInfo').textContent.startsWith(file+' · 1 rows'),name);
+ }
+ await drop('broken.xlsx',[1,2,3]);
+ await page.locator('#directoryInfo').filter({hasText:'unencrypted'}).waitFor();
+ assert.equal(await page.locator('#directoryMap select').count(),0);
+ assert.ok(await page.locator('#match').isDisabled());
  const [template]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Download CSV template'}).click()]);
  const header=readFileSync(await template.path(),'utf8');
  assert.equal(header.replace(/^\uFEFF/,'').trim(),'Name,Email,Company,Department,Aliases');

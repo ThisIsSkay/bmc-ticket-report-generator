@@ -14,3 +14,8 @@
 .directory-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 16px}
 .directory-heading h2{margin-bottom:0}
 .directory-heading a{color:inherit;font-weight:600;text-underline-offset:3px}
+
+.directory-drop{border:2px dashed #8596aa;border-radius:8px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+.directory-drop p{margin:6px 0 0;font-weight:600}
+#directory.dragging .directory-drop{border-color:currentColor;background:rgba(97,157,225,.15)}
+#directoryFile[hidden]{display:none}
