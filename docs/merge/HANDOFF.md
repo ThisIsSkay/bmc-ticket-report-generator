@@ -19,8 +19,10 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 - **Phase 3 (rebuild):** explained to the owner that `/app/` is the merged app, with
   Email and Survey shown as their original pages inside it; waiting on whether
   separate uploads per tab bother them.
-- **Header row (R4):** owner will send example exports. The six current exports all
-  have their column names in row 1.
+- **Header row (R4): closed.** The six current exports all have their column names in
+  row 1; nothing to fix. Reopen only if an export with a title row turns up.
+- **Rollback tags: on GitHub** (pushed by Codex for the owner, verified by Claude):
+  `pre-merge/main-1a74ff4` → `1a74ff4`, `pre-merge/email-3fcc777` → `3fcc777`.
 
 ## Survey: Open in Gmail — 2026-12-15 (Claude)
 
@@ -60,7 +62,7 @@ Work queue (in order):
      no outside requests (the old Google Fonts allowance is removed).
    - No new bugs found. Suggestion only (not a bug): the survey could detect a title
      row above the headers in an export by itself; today the user sets Header row 2.
-4. Needs the owner first: Phases 3–5 (React rebuild of Email and Survey, one shared upload); header-row detection (owner sending examples); the two rollback tags (owner action, see "Branch and tags"). P0-2 and R3-1 answered 2026-12-15 (see top).
+4. Needs the owner first: Phases 3–5 (React rebuild of Email and Survey, one shared upload), only if the owner wants it. Everything else is answered (see top).
 
 ## Survey: draft editor in a corner button — 2026-12-14 (Claude)
 
@@ -188,7 +190,7 @@ survey preview into one app, in phases 0–6 (see PLAN.md). Phase 0 records the
   `1a74ff4`.
 - Tags: `pre-merge/main-1a74ff4` → `1a74ff4`;
   `pre-merge/email-3fcc777` → `3fcc777`.
-  **Not on GitHub yet:** the tags exist only in Claude's local clone. The
+  **On GitHub since 2026-12-15** (pushed by Codex for the owner; verified). Earlier note, kept for history: the tags existed only in Claude's local clone. The
   session's git access refused the tag push (HTTP 403), while the branch push
   succeeded. The commits themselves are safe because `main` and
   `feature/daily-pivot-email-report` still contain them. **Owner action:**
