@@ -1,9 +1,7 @@
 {
   "cases": {
     "hostile-light": {
-      "blockedExternalHosts": [
-        "fonts.googleapis.com"
-      ],
+      "blockedExternalHosts": [],
       "fixture": "hostile",
       "jpeg": {
         "dimensions": {
@@ -24,9 +22,7 @@
       "theme": "light"
     },
     "sample-2026-09-09": {
-      "blockedExternalHosts": [
-        "fonts.googleapis.com"
-      ],
+      "blockedExternalHosts": [],
       "fixture": "sample",
       "jpeg": {
         "dimensions": {
@@ -47,9 +43,7 @@
       "theme": "light"
     },
     "sample-dark": {
-      "blockedExternalHosts": [
-        "fonts.googleapis.com"
-      ],
+      "blockedExternalHosts": [],
       "fixture": "sample",
       "jpeg": {
         "dimensions": {
@@ -70,9 +64,7 @@
       "theme": "dark"
     },
     "sample-light": {
-      "blockedExternalHosts": [
-        "fonts.googleapis.com"
-      ],
+      "blockedExternalHosts": [],
       "fixture": "sample",
       "jpeg": {
         "dimensions": {

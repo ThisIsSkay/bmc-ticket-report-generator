@@ -10,9 +10,30 @@ bug-check brief" is now Claude's checklist. Rules are unchanged: fictional data
 only, never re-record goldens, full gate before publishing, push fixes live.
 
 Work queue (in order):
-1. [ ] P0-1 / R3-2: stop the third-party Google Fonts request (self-host Figtree).
-2. [ ] P0-4: fix the `verify-outstanding` .eml download flake (never skip it).
-3. [ ] Independent bug check of the live `/app/` (the former Codex brief).
+1. [x] P0-1 / R3-2: the standalone WhatsApp page bundles Figtree (`@fontsource/figtree` 5.3.1, OFL) instead of loading Google Fonts; checked: no outside requests on `/` or `/app/`, `/app/` unchanged.
+   **Intentional golden update, checked field by field:** in
+   `golden/whatsapp/visual/meta.json` only `blockedExternalHosts` changes, from
+   `["fonts.googleapis.com"]` to `[]` in each of the 4 cases (the page no longer asks
+   for Google Fonts). All 8 export images (PNG and JPEG) are byte-identical to the
+   recorded goldens, so the report image is unchanged. Nothing was re-recorded; the
+   field was edited by hand. In this container the group still reports the
+   recorded `chromium` version (P0-7, environment only; CI skips visual goldens).
+2. [x] P0-4: not reproduced in 16 runs (10 one at a time, 6 in parallel) on 2026-12-15. No speculative fix: `download()` now fails within 20 s with the button state, toast text, client and mode, so the next occurrence names its cause (proved by blocking the button on purpose).
+3. [x] Bug check of `/app/` (the former Codex brief), 2026-12-15, fictional data, built site:
+   - All three sections loaded at once (WhatsApp sample on the dashboard, Email demo
+     result, Survey review with the draft window open), then switched around: every
+     section kept its state; the open survey draft window survived switching.
+   - Theme toggle with the survey draft window open: the window turns dark.
+   - Back/forward follow the tabs. Desktop → 390px → desktop: the WhatsApp report and
+     the Email preview return exactly to their desktop size (1800px; 1230px, zoom 1).
+   - Storage: one shared origin; keys are per tool (`bmc-report:*`,
+     `bmc-customer-survey:settings:v1`, email settings); no customer data stored.
+     Survey "Clear all data" leaves WhatsApp and Email untouched.
+   - No page errors, no outside requests. `verify:unified` now also proves the
+     standalone `/` loads the bundled Figtree, exports the golden PNG/JPEG, and makes
+     no outside requests (the old Google Fonts allowance is removed).
+   - No new bugs found. Suggestion only (not a bug): the survey could detect a title
+     row above the headers in an export by itself; today the user sets Header row 2.
 4. Needs the owner first: P0-2 date order (DD/MM vs MM/DD); R3-1 warn before
    closing with loaded data; Phases 3–5 (React rebuild of Email and Survey,
    one shared upload); the two rollback tags (owner action, see "Branch and tags").

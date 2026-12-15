@@ -20,7 +20,14 @@ await page.addInitScript(()=>{
 const html=()=>page.locator('#emailFrame').getAttribute('srcdoc');
 const preview=()=>page.frames().find(frame=>frame.url()==='about:srcdoc');
 const width=async()=>{await page.frameLocator('#emailFrame').locator('body > table').waitFor();return preview().locator('body > table').evaluate(el=>el.getBoundingClientRect().width);};
-async function download(id){const wait=page.waitForEvent('download');await page.locator(id).click();const item=await wait;return {name:item.suggestedFilename(),content:await readFile(await item.path(),'utf8')};}
+// P0-4: this wait used to time out about 1 run in 3 (not reproduced in 16 runs on 2026-12-15).
+// If it happens again, fail with what the page showed instead of a bare timeout.
+async function download(id){
+ const wait=page.waitForEvent('download',{timeout:20000});await page.locator(id).click();
+ let item;try{item=await wait;}catch(error){
+  const state=await page.evaluate(sel=>({button:(()=>{const b=document.querySelector(sel);return b?{hidden:b.hidden,disabled:b.disabled,visible:b.checkVisibility()}:null;})(),toast:document.getElementById('toast')?.textContent||'',client:document.getElementById('clientChoice')?.value,mode:document.getElementById('reportContent')?.value}),id).catch(e=>({evaluateFailed:e.message}));
+  throw new Error(`No download after clicking ${id}: ${JSON.stringify(state)}`,{cause:error});}
+ return {name:item.suggestedFilename(),content:await readFile(await item.path(),'utf8')};}
 try{
  await page.goto(process.env.BMC_PREVIEW_URL||'http://127.0.0.1:4177');
  await page.locator('#demoBtn').click();await page.locator('#result').waitFor({state:'visible'});

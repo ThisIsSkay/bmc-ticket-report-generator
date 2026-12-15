@@ -153,14 +153,25 @@ try {
     await p.close();
   }
   const rootPage = await ctx.newPage();
+  rootPage.on('pageerror', (e) => errors.push(e.message));
+  await rootPage.clock.setFixedTime(new Date('2026-11-10T10:00:00+08:00'));
   await rootPage.goto(site);
   assert.equal(await rootPage.locator('.tool-bar').count(), 0, 'live WhatsApp page has no unified tool bar');
   assert.equal(await rootPage.locator('.status-strip .theme-toggle').count(), 1, 'live WhatsApp page keeps its own theme toggle');
-  await rootPage.close();
   ok('standalone pages (/, /daily-email/, /customer-survey/) keep their original look');
 
-  const blockedFromApp = blocked.filter((u) => !u.includes('fonts.g')); // the live root page loads Google Fonts (P0-1)
-  assert.deepEqual(blockedFromApp, [], 'unified app makes no outside requests');
+  // P0-1 (2026-12-15): Figtree is bundled with the site; the report image is unchanged.
+  assert.ok(await rootPage.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 16px Figtree') && [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Figtree' && f.status === 'loaded'); }), 'bundled Figtree loads on /');
+  await rootPage.locator('input[type="file"]').setInputFiles({ name: fx.fileName, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: fx.bytes });
+  await rootPage.locator('.report-canvas').waitFor({ state: 'visible', timeout: 20000 });
+  await rootPage.evaluate(() => document.fonts.ready);
+  const rootExport = async (label) => { const d = rootPage.waitForEvent('download'); await rootPage.getByRole('button', { name: label }).click(); return readFileSync(await (await d).path()); };
+  assert.ok((await rootExport(/Save as PNG/)).equals(goldenPng), 'PNG exported on / must equal the golden');
+  assert.ok((await rootExport(/Save as JPEG/)).equals(goldenJpg), 'JPEG exported on / must equal the golden');
+  await rootPage.close();
+  ok('standalone / loads the bundled Figtree and still exports the golden image (PNG and JPEG)');
+
+  assert.deepEqual(blocked, [], 'no outside requests from /app/ or the standalone pages (P0-1: no Google Fonts)');
   assert.deepEqual(errors, []);
   ok('no outside requests from /app/ and no page errors');
   await ctx.close();
