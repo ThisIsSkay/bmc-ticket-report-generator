@@ -24,6 +24,7 @@
     "verify:phone": "node scripts/verify-phone.mjs"
   },
   "dependencies": {
+    "@fontsource/figtree": "5.3.1",
     "html-to-image": "1.11.13",
     "lucide-react": "1.43.0",
     "react": "19.2.8",

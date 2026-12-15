@@ -204,7 +204,7 @@ The report canvas is the only DOM section captured. Buttons, filters, browser co
 
 There is no application backend. SheetJS reads the workbook in the browser, and all ticket processing stays in the active browser session. Ticket data is not sent to an application API or server. Browser local storage stores only configuration, engineer selections, column mappings, feedback values, the theme, and the email tool's settings (recipients, sender, signatures, logo). The customer survey stores nothing.
 
-The original WhatsApp page loads the Figtree web font from Google Fonts for its screens (no ticket data is included in that request). The unified app at `/app/` uses system fonts and makes no requests outside this site.
+The original WhatsApp page uses the Figtree font, bundled with the site (no request to Google Fonts). The unified app at `/app/` uses system fonts. Neither makes requests outside this site.
 
 ## Development
 

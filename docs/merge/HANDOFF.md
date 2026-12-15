@@ -1,6 +1,21 @@
-BATON: Owner — survey draft button (top corner) and phone layouts for all three /app/ sections published to main on 2026-12-14 (standing instruction: push fixes live once the gate passes); owner to check on a phone
+BATON: Claude — owner handed over all building and checking on 2026-12-15; work queue in "Claude takes over" below (standing instruction: push fixes live once the gate passes)
 
 # Unified app merge — handoff
+
+## Claude takes over — 2026-12-15 (owner)
+
+Owner: "i want you to take over the work from now". Claude now builds **and**
+checks; Codex/ChatGPT no longer hold the baton (D6 updated below). The "Codex
+bug-check brief" is now Claude's checklist. Rules are unchanged: fictional data
+only, never re-record goldens, full gate before publishing, push fixes live.
+
+Work queue (in order):
+1. [ ] P0-1 / R3-2: stop the third-party Google Fonts request (self-host Figtree).
+2. [ ] P0-4: fix the `verify-outstanding` .eml download flake (never skip it).
+3. [ ] Independent bug check of the live `/app/` (the former Codex brief).
+4. Needs the owner first: P0-2 date order (DD/MM vs MM/DD); R3-1 warn before
+   closing with loaded data; Phases 3–5 (React rebuild of Email and Survey,
+   one shared upload); the two rollback tags (owner action, see "Branch and tags").
 
 ## Survey: draft editor in a corner button — 2026-12-14 (Claude)
 
@@ -159,7 +174,7 @@ privacy, and record findings below.
 - [x] Phase 1 — merge feature branch, self-contained deploy (`f8336a6`)
 - [x] Phase 2 (fast version, owner decision) — unified app at `/app/`: tool bar, WhatsApp section native, Email and Survey pages in themed same-origin frames, one theme (`c731b0f`)
 - [x] Publish — `integration/unified-app` fast-forwarded to `main`; Pages deploys `/`, `/app/`, `/daily-email/`, `/customer-survey/`
-- [ ] **Codex bug check of the live `/app/`** (see "Codex bug-check brief" below)
+- [ ] **Bug check of the live `/app/`** — now Claude's (see "Claude takes over"; brief below)
 - [ ] Phase 3 — rebuild the Email screens natively in React (3a, 3b, 3c) — later, after the bug check
 - [ ] Phase 4 — rebuild the Survey screens natively in React — later
 - [ ] Phase 5 — one upload, one Clear all data, one settings backup — later (owner chose separate uploads first)
@@ -233,7 +248,7 @@ have Codex check it for bugs. Answers given:
 - **D3:** "WhatsApp Report · Email Reports · Customer Survey".
 - **D4:** old pages stay available, unchanged, until the owner signs off.
 - **D5:** live page at `/app/`, linked first in the README.
-- **D6:** Claude builds, Codex checks for bugs.
+- **D6:** Claude builds, Codex checks for bugs. **Changed 2026-12-15:** Claude builds and checks.
 - **P0-2 (date order):** not decided. Business rules are unchanged.
 
 ## How the unified app works (Phase 2, fast version)
@@ -614,7 +629,7 @@ Findings:
 | B-6 | Medium (data loss) | Dropping a file anywhere that doesn't accept it (Email and Survey pages beside their file inputs, the tool bar, empty areas) makes the browser open the file in place of the page. In /app/ that throws away the work in **all three sections** at once. | `guardFileDrops()` on the /app/ window and on each frame ignores file drops that nothing handles. File inputs and the WhatsApp drop zone, which handle drops themselves, keep working (verified: a dropped workbook still reaches the dashboard). Regression: `verify-unified` check 11. |
 | B-2 | Low (cosmetic) | In dark mode, the Email multi-select lists (ticket types, statuses) showed the browser's grey selected rows. | `embed-theme.css`: selected rows use the accent tint. |
 
-## Codex bug-check brief
+## Codex bug-check brief (superseded 2026-12-15: Claude runs it)
 
 Codex: you hold the baton. Check the LIVE unified app at
 https://thisisskay.github.io/bmc-ticket-report-generator/app/ and the code on
