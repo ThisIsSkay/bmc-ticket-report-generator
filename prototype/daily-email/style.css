@@ -94,3 +94,10 @@ label input[type=checkbox],label input[type=radio]{display:inline-block;width:au
  .modal-footer{flex-wrap:wrap}
  .modal-footer .btn{flex:1 1 auto}
 }
+
+/* Daily email lists (owner, 2026-12-15) */
+.daily-options{margin-top:12px}
+.daily-checks{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px}
+.daily-checks .check{margin:0}
+.daily-options .help{margin:6px 0 0}
+@media(max-width:760px){.daily-checks{flex-direction:column;gap:0}.daily-checks .check{min-height:44px}}

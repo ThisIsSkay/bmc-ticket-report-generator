@@ -178,6 +178,8 @@ function syncReportControls(){scopeStatus();
  $('reportContent').value=state.settings.reportContent;$('asAt').parentElement.firstChild.textContent=isMonthly()?'Reporting / export date':'Age reference date (calendar days since submission)';
  $('showEngineer').checked=state.settings.showEngineer;$('summaryOnly').checked=state.settings.summaryOnly===true;$('pendingOrder').value=state.settings.pendingOrder==='oldest'?'oldest':'newest';$('pendingGroupBy').checked=state.settings.pendingGroupBy===true;
  for(const id of ['dailyDateControl','dailyGroupControl','latestBtn'])$(id).hidden=isPending();
+ // Daily email lists (owner, 2026-12-15).
+ const sections=state.settings.dailySections||{created:true};$('dailyCreated').checked=sections.created!==false;$('dailyClosed').checked=sections.closed===true;$('dailyPending').checked=sections.pending===true;$('dailyOptions').hidden=isPending();
  $('pendingOptions').hidden=!isPending();$('downloadWorkbook').hidden=!isPending();$('exportScope').hidden=!isPending();
  $('dailySummary').hidden=isPending();$('pendingSummary').hidden=!isPending();
 }
@@ -270,6 +272,7 @@ function init(){
  $('summaryOnly').addEventListener('change',()=>{state.settings.summaryOnly=$('summaryOnly').checked;storeSettings();refreshReport()});
  $('pendingOrder').addEventListener('change',()=>{state.settings.pendingOrder=$('pendingOrder').value;storeSettings();refreshReport()});
  $('pendingGroupBy').addEventListener('change',()=>{state.settings.pendingGroupBy=$('pendingGroupBy').checked;storeSettings();refreshReport()});
+ for(const id of ['dailyCreated','dailyClosed','dailyPending'])$(id).addEventListener('change',()=>{state.settings.dailySections={created:$('dailyCreated').checked,closed:$('dailyClosed').checked,pending:$('dailyPending').checked};storeSettings();refreshReport();});
  $('weeklySetup').addEventListener('click',()=>{state.settings.summaryOnly=true;$('allPendingTypes').checked=false;$('allPendingStatuses').checked=false;for(const [id,values] of [['pendingTypes',['Incident','Service Request']],['pendingStatuses',['Assigned','Pending']]]){for(const value of values)if(![...$(id).options].some(o=>o.value===value))$(id).add(new Option(value,value));for(const o of $(id).options)o.selected=values.includes(o.value);}captureActiveSetup();refreshReport();if(!$('asAt').value)toast('Choose an age reference date before exporting the weekly report.');});
  $('downloadWorkbook').addEventListener('click',()=>{try{if(!confirmScope())return;fileDownload(workbookBytes(),exportBase()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}catch(e){toast(e.message)}});
  $('headerLogo').addEventListener('change',async event=>{const input=event.target,file=input.files[0];if(!file)return;input.disabled=true;$('clearHeaderLogo').disabled=true;$('importSettings').disabled=true;updateLogoPanel('Processing image…');try{const logo=await readHeaderLogo(file);if(commitSettings({...state.settings,headerLogo:logo,headerLogoName:file.name})){updateLogoPanel('Logo saved. It appears at the top of every report email.');refreshReport();}}catch(e){updateLogoPanel(e.message,true);}finally{input.value='';input.disabled=false;$('clearHeaderLogo').disabled=false;$('importSettings').disabled=false;}});

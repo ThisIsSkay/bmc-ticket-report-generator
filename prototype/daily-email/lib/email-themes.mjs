@@ -9,7 +9,7 @@ import {validHeaderLogo} from './header-logo.mjs';
  * text-bearing p/h1/h2/td/th, 1px solid borders, bgcolor + background-color.
  */
 import {signatureEmailHtml,plainToSignatureHtml,signatureImageSize} from './signature-html.mjs';
-import {pendingCaption,pendingDisclaimer,pendingColumns,pendingTicketValues,futureDatedWarning,groupRuns,groupHeading,PENDING_INTRO} from './pending-report.mjs';
+import {pendingCaption,pendingDisclaimer,pendingColumns,pendingTicketValues,futureDatedWarning,groupRuns,groupHeading,PENDING_INTRO,normalizeDailySections,buildPendingView} from './pending-report.mjs';
 
 const F='font-family:Arial,Helvetica,sans-serif;';
 const DOCTYPE='<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">';
@@ -116,6 +116,11 @@ function dataFor(report,settings,filters={}){
   kpis:[['Created on date',report.counts.created],['Closed/resolved',report.counts.closed],['Outstanding',report.counts.pending]],
   byGroup:rows(report.pivot),byType:rows(report.byType),
   createdTickets:(report.created||[]).map(t=>[t.id,t.kind,t.description,t.assigned,t.group,t.status]),
+  // Optional daily lists (owner, 2026-12-15). Outstanding = report.pending (same scope as the
+  // Outstanding KPI), newest submitted first, in the Outstanding report's columns with engineer.
+  sections:normalizeDailySections(settings.dailySections),
+  closedTickets:(report.closed||[]).map(t=>[t.id,t.kind,t.description,t.assigned,t.group,t.status]),
+  pendingTickets:normalizeDailySections(settings.dailySections).pending?buildPendingView({pending:report.pending||[]},{}).tickets:[],
   sender:normalizeSender(settings.emailSender),
   signatureHtml:selectedSignatureHtml(settings),
  };
@@ -257,7 +262,9 @@ export function renderThemedEmail(report,settings={},filters={},variant='A'){
   KPIS[v](d.kpis),
   section(t,'Summary by assigned group'),summaryTable(t,d.byGroup,'Assigned group'),
   section(t,'Summary by ticket type'),summaryTable(t,d.byType,'Ticket type'),
-  section(t,`Tickets created on ${d.reportDate} (${d.createdTickets.length})`),ticketTable(t,d.createdTickets),
+  ...(d.sections.created?[section(t,`Tickets created on ${d.reportDate} (${d.createdTickets.length})`),ticketTable(t,d.createdTickets)]:[]),
+  ...(d.sections.closed?[section(t,`Tickets closed/resolved on ${d.reportDate} (${d.closedTickets.length})`),ticketTable(t,d.closedTickets,TICKET_HEADS,TICKET_WIDTHS,'No tickets were closed or resolved on this date.')]:[]),
+  ...(d.sections.pending?[section(t,`Outstanding tickets (${d.pendingTickets.length})`),ticketTable(t,d.pendingTickets.map(ticket=>pendingTicketValues(ticket,true)),pendingColumns(true).map(c=>c.label),pendingColumns(true).map(c=>c.width),'There are no outstanding tickets for this selection.',true)]:[]),
   signatureRow(t,d),
   disclaimerRow(t,esc(d.disclaimer)),
   v==='C'?bar(4):'',
@@ -291,8 +298,12 @@ export function renderPlainText(report,settings={},filters={}){
   ...d.kpis.map(([label,n])=>`${label}: ${text(n)}`),'',
   ...summary('Summary by assigned group',d.byGroup),'',
   ...summary('Summary by ticket type',d.byType),'',
-  `Tickets created on ${d.reportDate} (${d.createdTickets.length})`,
-  ...(d.createdTickets.length?d.createdTickets.map((values,i)=>`${i+1}. ${values.map(text).join(' | ')}`):['No tickets were created on this date.']),'',
+  ...(d.sections.created?[`Tickets created on ${d.reportDate} (${d.createdTickets.length})`,
+  ...(d.createdTickets.length?d.createdTickets.map((values,i)=>`${i+1}. ${values.map(text).join(' | ')}`):['No tickets were created on this date.']),'']:[]),
+  ...(d.sections.closed?[`Tickets closed/resolved on ${d.reportDate} (${d.closedTickets.length})`,
+  ...(d.closedTickets.length?d.closedTickets.map((values,i)=>`${i+1}. ${values.map(text).join(' | ')}`):['No tickets were closed or resolved on this date.']),'']:[]),
+  ...(d.sections.pending?[`Outstanding tickets (${d.pendingTickets.length})`,pendingColumns(true).map(c=>c.label).join(' | '),
+  ...(d.pendingTickets.length?d.pendingTickets.map((ticket,i)=>`${i+1}. ${pendingTicketValues(ticket,true).map(value=>value.replace(/\r?\n/g,' · ')).join(' | ')}`):['There are no outstanding tickets for this selection.']),'']:[]),
   ...plainSignature(settings,d.sender),'',
   d.disclaimer,
  ].join('\n');

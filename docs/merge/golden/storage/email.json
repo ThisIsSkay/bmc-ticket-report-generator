@@ -16,6 +16,11 @@
       "bcc": "",
       "cc": "manager@example.org",
       "client": "classic",
+      "dailySections": {
+        "closed": false,
+        "created": true,
+        "pending": false
+      },
       "emailSender": {
         "company": "Example Company",
         "name": "Alex Example",
@@ -86,6 +91,11 @@
       "bcc": "",
       "cc": "",
       "client": "classic",
+      "dailySections": {
+        "closed": false,
+        "created": true,
+        "pending": false
+      },
       "emailSender": {
         "company": "",
         "name": "",
@@ -127,6 +137,11 @@
       "bcc": "",
       "cc": "",
       "client": "classic",
+      "dailySections": {
+        "closed": false,
+        "created": true,
+        "pending": false
+      },
       "emailSender": {
         "company": "",
         "name": "",
@@ -168,6 +183,11 @@
       "bcc": "",
       "cc": "",
       "client": "classic",
+      "dailySections": {
+        "closed": false,
+        "created": true,
+        "pending": false
+      },
       "emailSender": {
         "company": "",
         "name": "",
@@ -209,6 +229,11 @@
       "bcc": "",
       "cc": "",
       "client": "classic",
+      "dailySections": {
+        "closed": false,
+        "created": true,
+        "pending": false
+      },
       "emailSender": {
         "company": "",
         "name": "",

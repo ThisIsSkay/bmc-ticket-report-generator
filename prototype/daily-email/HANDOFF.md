@@ -1,5 +1,21 @@
 # HANDOFF — email-theme bug-fix effort
 
+## Lists in the daily email — 2026-12-15 (Claude)
+
+Owner: "daily report might need to include pending tickets too ... add options so i can
+choose". Report options (Daily activity) gain three ticks, saved as
+`settings.dailySections` (`normalizeDailySections` in lib/pending-report.mjs): created
+(default on), closed/resolved and outstanding (default off). `renderThemedEmail` and
+`renderPlainText` (lib/email-themes.mjs) add "Tickets closed/resolved on {date} (n)" with
+the created-list columns and "Outstanding tickets (n)" from `report.pending` (the KPI's
+scope; `buildPendingView` order newest first) with `pendingColumns(true)` (736 px).
+Default output is byte-identical (all 114 email goldens unchanged). **Intentional golden
+update:** `storage/email.json` gains only `dailySections {closed:false,created:true,
+pending:false}` in each of its 5 normalized settings; verified by diff, nothing else.
+Legacy (variant-less) layout unchanged. Tests: test/daily-sections.test.mjs (defaults,
+byte-identical default, order, escaping, Outlook-safe cells, plain text). Checked in
+/app/ with the owner's export (counts only): 60 outstanding listed = KPI 60.
+
 ## Shared BMC export from /app/ — 2026-12-15 (Claude)
 
 `window.bmcLoadTicketFile(file)` lets the /app/ shell load its tool-bar file through

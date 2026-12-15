@@ -2,6 +2,13 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Email Reports: lists in the daily email — 2026-12-15 (Claude)
+
+Owner: the daily email can now include, by choice, tickets closed/resolved on the day and
+the outstanding (pending) tickets list, besides the created list (default unchanged).
+Intentional golden update: `storage/email.json` gains the `dailySections` default only.
+Details in prototype/daily-email/HANDOFF.md.
+
 ## Survey: select by default — 2026-12-15 (Claude)
 
 Owner: rows with one clear candidate should arrive selected. Company suffixes in directory
