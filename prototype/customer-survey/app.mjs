@@ -8,7 +8,9 @@ const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket
 const labels={name:'Name (required)',email:'Email (required)',ticket:'Ticket ID (optional)',status:'Ticket status (required for the survey)',resolved:'Resolved date (required for the survey)',group:'Assigned group (required for EUC)'};
 let sources={},results=[],entries=[],decisions=new Map(),chosen=new Map(),searches=new Map(),rawSources={},generation=0,activeWorker=null,cancelMatching=null,page=0,versions={ticket:0,directory:0};
 // Only draft text, group ticks and date order are remembered (lib/settings.mjs); never ticket or customer data.
-const store=(()=>{try{return window.localStorage}catch{return null}})();
+const store=(()=>{try{return window.localStorage}catch{return null}})()
+// Read by /app/ for its "Leave this page?" warning (owner, 2026-12-15): true while a file is loaded.
+window.bmcHasData=()=>Object.keys(sources).length>0;
 let settings=loadSettings(store),scope={prep:null,day:'',meta:[]};
 const remember=()=>saveSettings(store,settings);
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}

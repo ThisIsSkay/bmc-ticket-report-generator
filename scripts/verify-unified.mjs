@@ -276,6 +276,57 @@ try {
     await pctx.close();
   }
   ok('phones: Email and Survey sections fit 400px with a two-row tool bar and short tab labels');
+
+  // ---------- 11. "Leave this page?" only while a file is loaded (owner, 2026-12-15) ----------
+  {
+    const lctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    await lctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
+    // Closing with runBeforeUnload asks the page; returns true if it asked (and stays open after Cancel).
+    const asksOnClose = async (lp) => {
+      let asked = false;
+      const onDialog = (d) => { if (d.type() === 'beforeunload') { asked = true; d.dismiss(); } else d.accept(); };
+      lp.on('dialog', onDialog);
+      await lp.close({ runBeforeUnload: true });
+      await new Promise((done) => setTimeout(done, 500));
+      lp.off('dialog', onDialog);
+      return asked && !lp.isClosed();
+    };
+    const open = async (route) => { const lp = await lctx.newPage(); lp.on('dialog', (d) => { if (d.type() !== 'beforeunload') d.accept(); }); await lp.goto(site + 'app/#/' + route); return lp; };
+    // Nothing loaded: clicking around (tabs, theme) never asks.
+    let lp = await open('survey');
+    await lp.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
+    await lp.locator('.tool-tab', { hasText: 'Email Reports' }).click();
+    await lp.locator('.theme-toggle').click();
+    assert.equal(await asksOnClose(lp), false, 'no question when nothing is loaded');
+    // Survey file loaded.
+    lp = await open('survey');
+    const sv = lp.frameLocator('iframe[title="Customer Survey"]');
+    await sv.locator('#ticketSample').click();
+    await sv.locator('#ticketInfo').filter({ hasText: /rows/ }).waitFor();
+    assert.equal(await asksOnClose(lp), true, 'Survey: asks before closing with a loaded file');
+    assert.match(await sv.locator('#ticketInfo').innerText(), /rows/, 'Survey: Cancel keeps the loaded file');
+    await sv.locator('#clear').click();
+    assert.equal(await asksOnClose(lp), false, 'Survey: no question after Clear all data');
+    // Email file loaded.
+    lp = await open('email');
+    const em = lp.frameLocator('iframe[title="Email Reports"]');
+    await em.locator('#demoBtn').waitFor();
+    if (await em.locator('#modal').isVisible()) await em.locator('#modalClose').click();
+    await em.locator('#demoBtn').click();
+    await em.locator('#result').waitFor({ state: 'visible' });
+    assert.equal(await asksOnClose(lp), true, 'Email: asks before closing with a loaded file');
+    assert.ok(await em.locator('#result').isVisible(), 'Email: Cancel keeps the report');
+    await lp.close();
+    // WhatsApp workbook loaded.
+    lp = await open('whatsapp');
+    await lp.locator('input[type="file"]').setInputFiles({ name: fx.fileName, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: fx.bytes });
+    await lp.locator('.report-canvas, h1, h2').first().waitFor();
+    await lp.waitForFunction(() => !document.querySelector('input[type="file"]') || document.body.innerText.includes('Rows'), null, { timeout: 10000 }).catch(() => {});
+    assert.equal(await asksOnClose(lp), true, 'WhatsApp: asks before closing with a loaded workbook');
+    await lp.close();
+    await lctx.close();
+  }
+  ok('"Leave this page?" appears only while a file is loaded in any section; Cancel keeps the work; Clear all data removes the question');
 } finally {
   await browser.close();
   server.close();

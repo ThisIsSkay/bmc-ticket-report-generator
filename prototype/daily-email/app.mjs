@@ -17,6 +17,8 @@ const $=id=>document.getElementById(id);
 const CONFIG_KEY='bmc-daily-email-report:settings:v1';
 const DEFAULTS={to:'',cc:'',bcc:'',subject:'Daily BMC Ticket Report – {date}',greeting:'Hi Team,',intro:'Please find below the daily BMC ticket activity report.',client:'classic',reportContent:'daily',showEngineer:false,pendingSubject:PENDING_SUBJECT,pendingIntro:PENDING_INTRO,emailVariant:'A',emailSender:{name:'',title:'',company:'',phone:''},signatureId:'',signatures:[{id:'support',name:'IT Support Team',content:'Best regards,\nIT Support Team'}]};
 const state={contracts:null,file:null,rows:[],tickets:[],mapping:{},date:'',report:null,pendingView:null,settings:loadSettings(),sourceInfo:'',dataErrors:[],dataWarnings:[]};
+// Read by /app/ for its "Leave this page?" warning (owner, 2026-12-15); true once a file is loaded.
+window.bmcHasData=()=>state.rows.length>0;
 function loadSettings(){try{return normalizeSettings(JSON.parse(localStorage.getItem(CONFIG_KEY)),DEFAULTS);}catch{return normalizeSettings(null,DEFAULTS)}}
 function storeSettings(){try{localStorage.setItem(CONFIG_KEY,JSON.stringify(state.settings));return true;}catch{toast('Cannot save settings: reduce logo size or back up other profiles.');return false;}}
 const signaturePersistence=createDebouncedSaver(storeSettings,400);

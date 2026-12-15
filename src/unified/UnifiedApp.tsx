@@ -24,6 +24,23 @@ export function UnifiedApp() {
 
   useEffect(() => { guardFileDrops(window) }, [])
 
+  // Owner, 2026-12-15: ask "Leave this page?" before a reload or close would throw away
+  // files loaded in any section. Nothing loaded: no question. Switching tabs never asks.
+  const whatsappHasData = useRef(false)
+  const onWhatsAppData = useCallback((hasData: boolean) => { whatsappHasData.current = hasData }, [])
+  useEffect(() => {
+    const hasLoadedData = () => whatsappHasData.current || TOOLS.some((item) => {
+      try { return Boolean((frames.current[item.id]?.contentWindow as (Window & { bmcHasData?: () => boolean }) | null | undefined)?.bmcHasData?.()) } catch { return false }
+    })
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasLoadedData()) return
+      event.preventDefault()
+      event.returnValue = '' // older browsers need this to show the question
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
+
   useEffect(() => {
     const onHash = () => setTool(toolFromHash(window.location.hash))
     window.addEventListener('hashchange', onHash)
@@ -94,7 +111,7 @@ export function UnifiedApp() {
           <section className="tool-pane tool-pane-native" hidden={tool !== 'whatsapp'} aria-label="WhatsApp Report">
             <SectionBoundary name="WhatsApp Report">
               <Suspense fallback={<div className="tool-loading">Loading WhatsApp Report…</div>}>
-                <WhatsAppReport theme={theme} onThemeChange={setTheme} />
+                <WhatsAppReport theme={theme} onThemeChange={setTheme} onDataChange={onWhatsAppData} />
               </Suspense>
             </SectionBoundary>
           </section>

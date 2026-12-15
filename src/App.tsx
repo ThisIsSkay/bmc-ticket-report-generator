@@ -50,14 +50,17 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
 export interface AppProps {
   theme?: AppTheme
   onThemeChange?: (theme: AppTheme) => void
+  /** /app/ only: told whether a workbook is loaded, for the "Leave this page?" warning. */
+  onDataChange?: (hasData: boolean) => void
 }
 
-export default function App({ theme: controlledTheme, onThemeChange }: AppProps = {}) {
+export default function App({ theme: controlledTheme, onThemeChange, onDataChange }: AppProps = {}) {
   const [screen, setScreen] = useState<Screen>('upload')
   const [parsed, setParsed] = useState<ParsedWorkbook | null>(null)
   const [selectedSheet, setSelectedSheet] = useState('')
   const [headers, setHeaders] = useState<string[]>([])
   const [rows, setRows] = useState<RawRow[]>([])
+  useEffect(() => { onDataChange?.(rows.length > 0) }, [rows.length, onDataChange])
   const [fileName, setFileName] = useState('')
   const [error, setError] = useState('')
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>(() => loadColumnMapping())

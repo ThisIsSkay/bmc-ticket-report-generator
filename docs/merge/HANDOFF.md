@@ -2,6 +2,26 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Owner answers on the open questions — 2026-12-15
+
+- **P0-2 date order: no change needed for the owner's exports.** Six real BMC
+  exports (checked locally, structure only; never committed) store Submit,
+  Resolved and Last Modified dates as real Excel dates (format
+  `dd/mm/yyyy hh:mm:ss`), and all three tools read the Excel date value itself
+  (WhatsApp: `cellDates`; Email: serial numbers; Survey: raw serials), not the
+  displayed text, so day and month cannot swap. Month-first only applies to dates
+  typed as text (e.g. a CSV); revisit if the owner ever uses CSV exports.
+- **R3-1 "Leave this page?": on.** `/app/` asks before a reload or close only while
+  a file is loaded in any section (WhatsApp `onDataChange` prop; Email and Survey
+  expose `window.bmcHasData()` read from the shell). Switching tabs never asks;
+  Survey "Clear all data" removes the question. Test: `verify-unified` check 11
+  (proved to fail with the warning disabled).
+- **Phase 3 (rebuild):** explained to the owner that `/app/` is the merged app, with
+  Email and Survey shown as their original pages inside it; waiting on whether
+  separate uploads per tab bother them.
+- **Header row (R4):** owner will send example exports. The six current exports all
+  have their column names in row 1.
+
 ## Survey: Open in Gmail — 2026-12-15 (Claude)
 
 Owner request: open Gmail in the same browser with all confirmed customers in BCC.
@@ -40,9 +60,7 @@ Work queue (in order):
      no outside requests (the old Google Fonts allowance is removed).
    - No new bugs found. Suggestion only (not a bug): the survey could detect a title
      row above the headers in an export by itself; today the user sets Header row 2.
-4. Needs the owner first: P0-2 date order (DD/MM vs MM/DD); R3-1 warn before
-   closing with loaded data; Phases 3–5 (React rebuild of Email and Survey,
-   one shared upload); the two rollback tags (owner action, see "Branch and tags").
+4. Needs the owner first: Phases 3–5 (React rebuild of Email and Survey, one shared upload); header-row detection (owner sending examples); the two rollback tags (owner action, see "Branch and tags"). P0-2 and R3-1 answered 2026-12-15 (see top).
 
 ## Survey: draft editor in a corner button — 2026-12-14 (Claude)
 
@@ -596,7 +614,7 @@ every gate passed before each publish (61 Vitest, 117 email, 13 survey,
 typecheck, all golden groups, build, stage, `verify:unified` 11 checks).
 
 Round 3 (not started; continue here):
-- [ ] R3-1 Owner decision: warn before closing or reloading /app/ while any
+- [x] R3-1 (on, 2026-12-15) Owner decision: warn before closing or reloading /app/ while any
   section has loaded data? It would protect work across three sections,
   but it changes behaviour and can annoy.
 - [ ] R3-2 P0-1: stop the live root page loading Google Fonts (self-host
