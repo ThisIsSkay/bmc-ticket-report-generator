@@ -2,6 +2,12 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Survey: Open in Gmail — 2026-12-15 (Claude)
+
+Owner request: open Gmail in the same browser with all confirmed customers in BCC.
+Added "Open in Gmail (this browser)" and "Copy BCC addresses" to survey step 5;
+details in prototype/customer-survey/HANDOFF.md.
+
 ## Claude takes over — 2026-12-15 (owner)
 
 Owner: "i want you to take over the work from now". Claude now builds **and**

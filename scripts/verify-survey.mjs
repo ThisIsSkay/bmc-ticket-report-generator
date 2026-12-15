@@ -98,6 +98,19 @@ try{
  const emlDl=page.waitForEvent('download');await page.locator('#downloadEml').click();const eml=await emlDl;assert.equal(eml.suggestedFilename(),'Customer_Survey_Draft_2026-11-10.eml');
  const emlText=readFileSync(await eml.path(),'utf8');assert.match(emlText,/^X-Unsent: 1\r\n/);assert.match(emlText,/^Bcc: alex@example.com,\r\n jamie@example.com\r\n/m);assert.doesNotMatch(emlText,/^To:/m);assert.match(emlText,/^Subject: How did we do\?$/m);
  const psDl=page.waitForEvent('download');await page.locator('#downloadPs1').click();const ps=readFileSync(await (await psDl).path(),'utf8');assert.match(ps,/\$mail\.BCC = 'alex@example.com; jamie@example.com'/);assert.doesNotMatch(ps,/\.Send\s*\(/i);
+ // Gmail in this browser (2026-12-15): a new unsent compose tab, customers in Bcc only; Cancel opens nothing.
+ await page.context().route('https://mail.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>Gmail stub</title>'}));
+ answer='dismiss';const noTab=page.waitForEvent('popup',{timeout:1500}).catch(()=>null);await page.locator('#openGmail').click();assert.equal(await noTab,null,'Cancel opens no Gmail tab');
+ assert.match(dialogs.at(-1),/^Open a new Gmail message in this browser\?[\s\S]*Recipients in BCC: 2 \(from 2 confirmed tickets\)[\s\S]*Nothing is sent/);
+ answer='accept';const tabWait=page.waitForEvent('popup');await page.locator('#openGmail').click();const tab=await tabWait;await tab.waitForLoadState();
+ const gm=new URL(tab.url());assert.equal(gm.origin+gm.pathname,'https://mail.google.com/mail/');assert.equal(gm.searchParams.get('view'),'cm');
+ assert.equal(gm.searchParams.get('bcc'),'alex@example.com,jamie@example.com');assert.equal(gm.searchParams.get('to'),null);assert.equal(gm.searchParams.get('cc'),null);
+ assert.equal(gm.searchParams.get('su'),'How did we do?');assert.match(gm.searchParams.get('body'),/https:\/\/forms\.example\.com\/r\/survey/);assert.doesNotMatch(gm.searchParams.get('body'),/\{link\}/);
+ assert.equal(await tab.evaluate(()=>window.opener),null,'the Gmail tab cannot reach back into this page');await tab.close();
+ assert.match(await page.locator('#draftStatus').textContent(),/^Gmail opened in a new tab with 2 recipients in Bcc/);
+ await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
+ await page.locator('#copyBcc').click();await page.waitForFunction(()=>/copied/.test(document.getElementById('draftStatus').textContent));
+ assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'alex@example.com, jamie@example.com');
  page.removeAllListeners('dialog');
  const saved=await page.evaluate(()=>({keys:Object.keys(localStorage),value:localStorage.getItem('bmc-customer-survey:settings:v1')}));
  assert.deepEqual(saved.keys,['bmc-customer-survey:settings:v1'],'one settings key only');
@@ -111,5 +124,5 @@ try{
  await page.locator('#directorySample').click();await page.locator('#match').click();await page.locator('#clear').click();await page.waitForTimeout(100);assert.ok(await page.locator('#match').isDisabled());assert.ok(await page.locator('#review').isHidden());assert.equal(await page.locator('#confirmed').textContent(),'');
  assert.equal(await page.evaluate(()=>localStorage.length),0);assert.equal(await page.evaluate(()=>sessionStorage.length),0);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await page.locator('#ticketSample').click();await page.locator('#directorySample').click();await page.reload();assert.ok(await page.locator('#match').isDisabled());
- console.log('PASS: sample imports, ambiguity, deliberate per-row confirmation, manual search, stale decision clearing, hostile text, invalid emails, Resolved-day and group scope, BCC draft (.eml/.ps1, cancel gives no file), remembered settings without customer data, clear/reload, no external requests');
+ console.log('PASS: sample imports, ambiguity, deliberate per-row confirmation, manual search, stale decision clearing, hostile text, invalid emails, Resolved-day and group scope, BCC draft (.eml/.ps1/Gmail, cancel gives no file or tab), remembered settings without customer data, clear/reload, no external requests');
 }finally{await browser.close();}

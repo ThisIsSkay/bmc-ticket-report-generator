@@ -1,7 +1,7 @@
 // Survey draft: one unsent draft, confirmed recipients in BCC only, nothing sent;
 // remembered settings hold no customer data. Fictional data only.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {DEFAULT_DRAFT,MAX_RECIPIENTS,addressList,uniqueRecipients,draftProblem,messageText,messageHtml,renderSurveyEml,renderSurveyPs1,draftFilename,linkProblem} from '../lib/draft.mjs';
+import {DEFAULT_DRAFT,MAX_RECIPIENTS,addressList,uniqueRecipients,draftProblem,messageText,messageHtml,renderSurveyEml,renderSurveyPs1,draftFilename,linkProblem,gmailComposeUrl,GMAIL_URL_LIMIT} from '../lib/draft.mjs';
 import {SETTINGS_KEY,normalizeSettings,loadSettings,saveSettings,forgetSettings} from '../lib/settings.mjs';
 
 const LINK='https://forms.example.com/r/survey?id=1&lang=en';
@@ -82,4 +82,19 @@ test('file names and remembered settings',()=>{
  assert.equal(normalizeSettings({dateOrder:'ydm'}).dateOrder,'auto');
  const broken={getItem(){throw Error('blocked')},setItem(){throw Error('full')},removeItem(){throw Error('blocked')}};
  assert.equal(loadSettings(broken).dateOrder,'auto');assert.equal(saveSettings(broken,{}),false);assert.equal(forgetSettings(broken),false);
+});
+test('Gmail compose link: unsent, customers in Bcc only, long lists fall back to pasting',()=>{
+ const g=gmailComposeUrl({to:'team@example.com; not-an-address',bcc:people,subject:'Survey & more\nBcc: evil@example.com',message:'Hi +1,\n\nRate us: {link}\n\nThanks',link:LINK});
+ const u=new URL(g.url);assert.equal(u.origin+u.pathname,'https://mail.google.com/mail/');
+ assert.equal(u.searchParams.get('view'),'cm');assert.equal(u.searchParams.get('fs'),'1');
+ assert.equal(g.bccInUrl,true);assert.equal(u.searchParams.get('bcc'),'alex@example.com,Jamie@Example.com,chris.one@example.com');
+ assert.equal(u.searchParams.get('to'),'team@example.com','only valid To addresses');assert.equal(u.searchParams.get('cc'),null);
+ assert.equal(u.searchParams.get('su'),'Survey & more Bcc: evil@example.com','subject is one line; & cannot start a new parameter');
+ assert.equal(u.searchParams.get('body'),'Hi +1,\n\nRate us: '+LINK+'\n\nThanks','{link} replaced, + kept, line breaks kept');
+ assert.doesNotMatch(g.url,/\+/,'spaces are %20, never +');
+ assert.ok(!/[?&](send|ui=2&.*act)=/i.test(g.url),'nothing in the link sends');
+ assert.equal(new URL(gmailComposeUrl({bcc:people,subject:'S',message:'M'}).url).searchParams.get('to'),null,'no To when the To line is empty');
+ const many=Array.from({length:400},(_,i)=>`person.number${i}@example.com`);
+ const long=gmailComposeUrl({bcc:many,subject:'S',message:'M {link}',link:LINK});
+ assert.equal(long.bccInUrl,false);assert.equal(new URL(long.url).searchParams.get('bcc'),null);assert.ok(long.url.length<=GMAIL_URL_LIMIT);assert.equal(long.recipients.length,400);
 });

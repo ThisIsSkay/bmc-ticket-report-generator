@@ -1,7 +1,7 @@
 import {decodeCsv,csvRows,tableFromRows} from './lib/import.mjs';
 import {directory,requestsFromRows,matchBatch,exact} from './lib/match.mjs';
 import {isEucGroup,prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabel} from './lib/scope.mjs';
-import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
+import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,gmailComposeUrl,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
 import {loadSettings,saveSettings,forgetSettings} from './lib/settings.mjs';
 const $=id=>document.getElementById(id),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],email:['Email','Email Address','Mail']}};
@@ -216,6 +216,26 @@ function downloadDraft(kind){
  draftNotice(kind==='eml'?'Draft .eml downloaded. Open it, check the BCC line and the message, then send it from Outlook.':'Classic Outlook helper downloaded. Run it with PowerShell; it opens the draft for you to check and send.');
 }
 $('downloadEml').onclick=()=>downloadDraft('eml');$('downloadPs1').onclick=()=>downloadDraft('ps1');
+// Gmail (owner, 2026-12-15): open a new, unsent Gmail message in this browser; the user presses Send.
+const bccText=(list)=>list.join(', ');
+function copyText(text){try{return navigator.clipboard?.writeText(text)??Promise.reject(Error('no clipboard'));}catch(error){return Promise.reject(error);}}
+$('openGmail').onclick=()=>{
+ const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
+ const g=gmailComposeUrl({...d,bcc:d.recipients});
+ if(!confirm(['Open a new Gmail message in this browser?','',`Tickets resolved on ${scope.day} · Groups: ${activeGroups().map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'',g.bccInUrl?'The recipients, subject and message are passed to Gmail in the link.':'The list is too long for one Gmail link: the BCC addresses will be copied so you can paste them into Bcc.','Nothing is sent: check the message in Gmail, then press Send yourself.'].join('\n')))return;
+ // Copy before opening the tab: the clipboard needs this page to have focus.
+ const copying=g.bccInUrl?null:copyText(bccText(g.recipients));
+ const tab=window.open(g.url,'_blank');
+ if(!tab){draftNotice('The browser blocked the Gmail tab. Allow pop-ups for this site and try again.',true);return;}
+ try{tab.opener=null;}catch{}
+ if(g.bccInUrl){draftNotice(`Gmail opened in a new tab with ${g.recipients.length} recipient${g.recipients.length===1?'':'s'} in Bcc. Check the Bcc line, then press Send in Gmail.`);return;}
+ copying.then(()=>draftNotice(`Gmail opened in a new tab. The ${g.recipients.length} BCC addresses are copied: in Gmail click Bcc, paste them, check, then press Send.`),
+  ()=>draftNotice('Gmail opened in a new tab, but the BCC addresses could not be copied. Come back here, press Copy BCC addresses, then paste them into Bcc in Gmail.',true));
+};
+$('copyBcc').onclick=()=>{
+ const d=draftData();if(!d.recipients.length){draftNotice('Confirm at least one recipient first.',true);return;}
+ copyText(bccText(d.recipients)).then(()=>draftNotice(`${d.recipients.length} BCC address${d.recipients.length===1?'':'es'} copied. Paste them into the Bcc line only, never To or Cc.`),()=>draftNotice('Could not copy. Your browser blocked the clipboard.',true));
+};
 $('forgetSettings').onclick=()=>{const before=JSON.stringify([settings.groups,settings.dateOrder]);forgetSettings(store);settings=loadSettings(null);fillDraft();renderDraftText();if(JSON.stringify([settings.groups,settings.dateOrder])!==before){invalidate();refreshScope(true);}draftNotice('Saved survey settings forgotten; defaults restored.');if($('draftDialog').open)dialogNotice('Saved survey settings forgotten; defaults restored.',false);};
 fillDraft();renderDraftText();
 syncSettings('ticket');syncSettings('directory');

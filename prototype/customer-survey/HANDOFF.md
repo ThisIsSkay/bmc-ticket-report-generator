@@ -1,5 +1,23 @@
 # Customer Survey handoff
 
+## Gmail in the same browser — 2026-12-15 (Claude)
+
+Owner: "add in Gmail too, so it can open up gmail from the same browsers to bcc all
+the users". Step 5 adds **Open in Gmail (this browser)** and **Copy BCC addresses**.
+`gmailComposeUrl` (lib/draft.mjs) builds
+`https://mail.google.com/mail/?view=cm&fs=1&tf=1&bcc=…&to=…&su=…&body=…` (plain-text
+body from `messageText`, `%20` for spaces, To only from valid To-line addresses, no
+Cc, nothing that sends). The same checks and confirmation as the Outlook downloads
+apply; Cancel opens nothing; the tab is opened without `opener`. Above
+`GMAIL_URL_LIMIT` (6000 characters, about 200 addresses) Bcc is left out of the link
+and copied to the clipboard first (the clipboard needs page focus), with a message
+to paste it into Bcc. Gmail uses the browser's default signed-in account.
+Privacy: clicking it hands recipients, subject and message to Google (the user's own
+mail service); nothing else leaves the browser. Tests: draft.checks (link fields,
+hostile subject, long-list fallback), verify-survey (cancel, popup URL, no opener,
+copy), verify-survey-phone (tap in /app/ on both phones); a 264-person run in /app/
+confirmed the copy fallback.
+
 ## Survey draft in a corner button — 2026-12-14 (Claude)
 
 Owner: "the survey draft should be in a button at the corner so the person using can

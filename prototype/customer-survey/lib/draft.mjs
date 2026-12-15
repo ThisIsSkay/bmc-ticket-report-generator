@@ -151,3 +151,24 @@ export function renderSurveyPs1({to = '', bcc = [], subject = '', message = '', 
 }
 
 export const draftFilename = (day, extension) => `Customer_Survey_Draft_${String(day || 'undated').replace(/[^0-9A-Za-z-]/g, '_')}.${extension}`;
+
+/**
+ * Gmail in the browser (owner request, 2026-12-15): a compose link for the Gmail
+ * account signed in to this browser. It opens a NEW, unsent message; the user
+ * checks it and presses Send. Customers go in Bcc only. Opening it hands the
+ * recipients, subject and message to Google (the user's own mail service), so it
+ * runs only when the user clicks the Gmail button.
+ * Very long links fail at Google, so above GMAIL_URL_LIMIT the Bcc is left out of
+ * the link and `bccInUrl` is false: the caller copies the Bcc list for pasting.
+ */
+export const GMAIL_URL_LIMIT = 6000;
+const GMAIL_BASE = 'https://mail.google.com/mail/?view=cm&fs=1&tf=1';
+export function gmailComposeUrl({to = '', bcc = [], subject = '', message = '', link = ''} = {}) {
+  const enc = encodeURIComponent; // %20 for spaces: Gmail does not turn + into a space
+  const recipients = uniqueRecipients(bcc);
+  const toLine = addressList(to).valid;
+  const rest = (toLine.length ? '&to=' + enc(toLine.join(',')) : '') + '&su=' + enc(oneLine(subject)) + '&body=' + enc(messageText(message, link));
+  const withBcc = GMAIL_BASE + (recipients.length ? '&bcc=' + enc(recipients.join(',')) : '') + rest;
+  if (withBcc.length <= GMAIL_URL_LIMIT) return {url: withBcc, bccInUrl: true, recipients};
+  return {url: GMAIL_BASE + rest, bccInUrl: false, recipients};
+}
