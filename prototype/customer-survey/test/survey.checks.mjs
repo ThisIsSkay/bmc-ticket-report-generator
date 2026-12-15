@@ -125,3 +125,9 @@ test('A company after the name in the directory (owner, 2026-12-15): the person 
  assert.deepEqual(d.entries[0].aliases,['Budi Example']);assert.equal(d.entries[0].name,'Budi Example - Example Productions','the display name is kept');
  for(const bmc of ['Example Budi','Budi Example','BUDI EXAMPLE']){const m=matchRequester({name:bmc},d.entries);assert.equal(m.status,'Unique proposal',bmc);assert.equal(m.candidates[0].entry.email,'budi@example.com');}
 });
+test('CX-7: a duplicate Ticket ID is flagged even when its other copy is outside the scope',()=>{
+ const all=[{T:'INC-0',N:'Alex Example'},{T:'INC-0',N:'Alex Example'},{T:'INC-1',N:'Jamie Example'}];
+ const scoped=requestsFromRows([all[0],all[2]],{ticket:'T',name:'N'},[2,4],all.map(r=>r.T));
+ assert.deepEqual(scoped.map(r=>r.duplicateTicket),[true,false]);
+ assert.deepEqual(requestsFromRows([all[0],all[2]],{ticket:'T',name:'N'}).map(r=>r.duplicateTicket),[false,false],'without the full list (old call) nothing is flagged');
+});

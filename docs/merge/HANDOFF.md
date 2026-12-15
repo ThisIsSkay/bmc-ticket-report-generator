@@ -2,6 +2,32 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Codex bug check of `e17accc` — findings and fixes (2026-12-15)
+
+Codex (read-only, fictional data) reported 12 findings; Claude verified each and fixed all
+twelve. The `verify:unified` / `verify:phone` image mismatches Codex saw are environment
+only (its fonts): its own phone vs desktop exports were pixel-identical, and both checks
+pass here against the goldens.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| CX-1 | High | Survey: a customer address in To also in BCC | `draftProblem` refuses any To address that is a BCC recipient (all outputs). |
+| CX-2 | High | Survey: an open Gmail/Outlook confirmation survived new data | `invalidate()` closes `#sendDialog`; launch re-checks the generation it was opened for. |
+| CX-3 | High | Survey: Confirm all confirmed a person picked by hand | `uniqueToConfirm` only counts rows still showing the proposed person. |
+| CX-4 | High | Email: a failed upload let the old report come back silently | Last good report kept (as in Survey) with a warning that stays: "Could not read X … still uses Y". |
+| CX-5 | Medium | Shell: same-named different file showed ✓ | Tabs report size + modified time (`sig`); the shell flags a mismatch. |
+| CX-6 | Medium | Shell: a slower, older read overwrote a newer file | Newest-file-wins guards in WhatsApp (`importSeq`) and Email (`importSeq`); Survey already had one. |
+| CX-7 | Medium | Survey: duplicate Ticket ID hidden by the group/day scope | `requestsFromRows(..., allIds)` counts IDs across the whole export. |
+| CX-8 | Medium | Survey: `o'neil@` accepted in review, dropped from BCC | Draft uses the matcher's `validEmail`; PowerShell quoting covers `'`. |
+| CX-9 | Medium | Shell: unrelated CSV showed ✓ | WhatsApp and Survey report ✓ only when required columns are mapped. |
+| CX-10 | Low | Survey: over-long message blamed the recipients | Builders return `tooLong`; the app refuses with the real reason. |
+| CX-11 | Low | Survey: a file named "Reading …" stuck on … | Status skips only the exact reading message it showed. |
+| CX-12 | Low | Leave-page asked after an unreadable workbook | `bmcHasData` counts only files with a usable table. |
+
+Tests: `verify-unified` check 14 (CX-2/4/5/6/9/11/12, slow reads simulated), `verify-survey`
+(CX-1/3/8/10), unit tests (CX-1/7/8/10). Proven to fail on the old code (CX-9 and CX-6 with
+the old shell/Email code, CX-5 with the size check removed, CX-3 with the old Survey code).
+
 ## Email Reports: lists in the daily email — 2026-12-15 (Claude)
 
 Owner: the daily email can now include, by choice, tickets closed/resolved on the day and

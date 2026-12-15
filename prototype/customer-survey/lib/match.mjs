@@ -84,8 +84,10 @@ export function matchRequester(request,entries){
  return {candidates,status:!name.exact?'Missing requester':!best?'No match':strong.length>1||candidates.filter(c=>c.tier===best.tier).length>1?'Ambiguous':!best.entry.valid||best.entry.warnings.length||best.contradictions.length?'Review required':best.tier<=5?(candidates.length>1?'Review required':'Unique proposal'):'Suggestion'};
 }
 export function matchBatch(requests,entries){const cache=new Map();const results=requests.map(r=>{const key=identityKey(r);if(!cache.has(key))cache.set(key,matchRequester(r,entries));return {...r,...cache.get(key)};});const reverse=new Map();for(const r of results)for(const c of r.candidates.filter(c=>c.tier<=5)){if(!reverse.has(c.entry.id))reverse.set(c.entry.id,new Set());reverse.get(c.entry.id).add(JSON.stringify([exact(r.name),exact(r.company),exact(r.department)]));}for(const r of results)if(r.status==='Unique proposal'&&reverse.get(r.candidates[0].entry.id)?.size>1){r.status='Review required';r.reverseWarning='This directory record also matches another requester identity.';}return results;}
-export function requestsFromRows(rows,map,rowNumbers=[]){
+// allIds (CX-7): every Ticket ID in the export, so a duplicate ID is flagged even when its other
+// copy is outside the chosen day or groups.
+export function requestsFromRows(rows,map,rowNumbers=[],allIds=null){
  // No eligibility rules or silent dedupe: every source row is reviewable.
  const requests=rows.map((row,i)=>({id:i,ticket:row[map.ticket]||`Row ${rowNumbers[i]||i+2}`,sourceRow:rowNumbers[i]||i+2,name:row[map.name]||'',company:row[map.company]||'',department:row[map.department]||'',status:row[map.status]||''}));
- const counts=new Map();for(const r of requests)counts.set(exact(r.ticket),(counts.get(exact(r.ticket))||0)+1);return requests.map(r=>({...r,duplicateTicket:counts.get(exact(r.ticket))>1}));
+ const counts=new Map();for(const id of allIds||requests.map(r=>r.ticket))counts.set(exact(id),(counts.get(exact(id))||0)+1);return requests.map(r=>({...r,duplicateTicket:counts.get(exact(r.ticket))>1}));
 }

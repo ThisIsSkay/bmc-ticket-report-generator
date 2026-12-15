@@ -111,3 +111,19 @@ test('Outlook desktop mailto: unsent new message, customers in Bcc only, long li
  const long=mailtoComposeUrl({bcc:many,subject:'S',message:'M {link}',link:LINK});
  assert.equal(long.bccInUrl,false);assert.ok(!/bcc=/.test(long.url));assert.ok(long.url.length<=MAILTO_URL_LIMIT);assert.equal(long.recipients.length,120);
 });
+test('Codex bug check (2026-12-15): To vs BCC, one address rule, over-long links',()=>{
+ // CX-1: a customer in To is blocked, whatever the case.
+ assert.match(draftProblem({recipients:['alex@example.com','jamie@example.com'],to:'Team@example.com; Alex@Example.com',subject:'S',message:'M {link}',link:LINK}),/To line has a customer address \(Alex@Example.com\)\. Customers go in BCC only/);
+ assert.equal(draftProblem({recipients:['alex@example.com'],to:'team@example.com',subject:'S',message:'M {link}',link:LINK}),'');
+ // CX-8: an address the directory accepts reaches BCC.
+ assert.deepEqual(uniqueRecipients(["alex.o'neil@example.com",'jamie@example.com']),["alex.o'neil@example.com",'jamie@example.com']);
+ const eml=renderSurveyEml({bcc:["alex.o'neil@example.com"],subject:'S',message:'M',link:''});assert.match(eml,/^Bcc: alex\.o'neil@example\.com\r?$/m);
+ const ps=renderSurveyPs1({bcc:["alex.o'neil@example.com"],subject:'S',message:'M',link:''});assert.match(ps,/\$mail\.BCC = 'alex\.o''neil@example\.com'/,'apostrophe escaped for PowerShell');
+ assert.equal(new URL(gmailComposeUrl({bcc:["alex.o'neil@example.com"],subject:'S',message:'M'}).url).searchParams.get('bcc'),"alex.o'neil@example.com");
+ assert.deepEqual(uniqueRecipients(['bad address@example.com','a@b','x@example.com;y@example.com']),[],'still rejects unsafe values');
+ // CX-10: a message too long for a link is refused, not blamed on the recipients.
+ const long='调查'.repeat(500);
+ const g=gmailComposeUrl({bcc:['alex@example.com'],subject:'S',message:long}),m=mailtoComposeUrl({bcc:['alex@example.com'],subject:'S',message:long});
+ assert.equal(g.tooLong,true);assert.equal(m.tooLong,true);
+ assert.equal(gmailComposeUrl({bcc:['alex@example.com'],subject:'S',message:'short'}).tooLong,undefined);
+});

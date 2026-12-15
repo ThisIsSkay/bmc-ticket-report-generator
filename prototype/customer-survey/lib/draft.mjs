@@ -5,6 +5,7 @@
  * PowerShell helper that creates the draft in installed Classic Outlook.
  * Nothing here sends mail, calls a network service or stores data.
  */
+import {validEmail} from './match.mjs';
 export const DEFAULT_DRAFT = Object.freeze({
   to: '',
   subject: 'Customer satisfaction survey',
@@ -12,7 +13,9 @@ export const DEFAULT_DRAFT = Object.freeze({
   message: 'Dear Customer,\n\nYour recent IT support ticket has been resolved. We would appreciate a few minutes of your time to tell us about your experience:\n\n{link}\n\nThank you.\nIT Service Desk',
 });
 export const MAX_RECIPIENTS = 500; // Exchange Online's default per-message recipient limit.
-const ADDRESS = /^[^\s@<>,;"'()[\]\\]+@[^\s@<>,;"'()[\]\\]+\.[^\s@<>,;"'()[\]\\]+$/;
+// One address rule for matching and for the draft (CX-8, 2026-12-15): an address the directory
+// accepts (e.g. alex.o'neil@…) must reach BCC, never vanish between review and draft.
+const ADDRESS = {test: (value) => validEmail(String(value ?? ''))};
 const F = 'font-family:Arial,Helvetica,sans-serif;';
 const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -48,8 +51,12 @@ export function linkProblem(link) {
 export function draftProblem({recipients = [], to = '', subject = '', link = '', message = ''} = {}) {
   if (!recipients.length) return 'Confirm at least one recipient first.';
   if (recipients.length > MAX_RECIPIENTS) return `${recipients.length} recipients is over ${MAX_RECIPIENTS}, the usual Outlook limit for one email. Tick fewer groups.`;
-  const bad = addressList(to).invalid;
-  if (bad.length) return 'The To line has an address that is not valid: ' + bad.join(', ');
+  const toLine = addressList(to);
+  if (toLine.invalid.length) return 'The To line has an address that is not valid: ' + toLine.invalid.join(', ');
+  // CX-1: a customer in To would be visible to every other customer. Customers go in BCC only.
+  const inBcc = new Set(recipients.map((r) => String(r).toLowerCase()));
+  const clash = toLine.valid.filter((x) => inBcc.has(x.toLowerCase()));
+  if (clash.length) return `The To line has a customer address (${clash.join(', ')}). Customers go in BCC only: remove it from To.`;
   if (!String(subject).trim()) return 'Add a subject.';
   if (!String(message).trim()) return 'Add a message.';
   const problem = linkProblem(link);
@@ -170,7 +177,9 @@ export function gmailComposeUrl({to = '', bcc = [], subject = '', message = '', 
   const rest = (toLine.length ? '&to=' + enc(toLine.join(',')) : '') + '&su=' + enc(oneLine(subject)) + '&body=' + enc(messageText(message, link));
   const withBcc = GMAIL_BASE + (recipients.length ? '&bcc=' + enc(recipients.join(',')) : '') + rest;
   if (withBcc.length <= GMAIL_URL_LIMIT) return {url: withBcc, bccInUrl: true, recipients};
-  return {url: GMAIL_BASE + rest, bccInUrl: false, recipients};
+  // CX-10: the message alone can be too long for a link; then nothing is opened.
+  const url = GMAIL_BASE + rest;
+  return {url, bccInUrl: false, recipients, tooLong: url.length > GMAIL_URL_LIMIT};
 }
 
 /**
@@ -192,5 +201,6 @@ export function mailtoComposeUrl({to = '', bcc = [], subject = '', message = '',
   const base = 'mailto:' + toLine.map(enc).join(';') + '?';
   const withBcc = base + (recipients.length ? 'bcc=' + recipients.map(enc).join(';') + '&' : '') + tail;
   if (withBcc.length <= MAILTO_URL_LIMIT) return {url: withBcc, bccInUrl: true, recipients};
-  return {url: base + tail, bccInUrl: false, recipients};
+  const url = base + tail;
+  return {url, bccInUrl: false, recipients, tooLong: url.length > MAILTO_URL_LIMIT};
 }

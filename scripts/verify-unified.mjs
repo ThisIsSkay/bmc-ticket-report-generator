@@ -36,6 +36,21 @@ const site = origin + BASE;
 const browser = await playwright.chromium.launch({ args: ['--no-sandbox', '--font-render-hinting=none'] });
 const checks = [];
 const ok = (name) => { checks.push(name); };
+// A FICTIONAL export shaped like the BMC one (its column names, data on the 4th sheet, real Excel dates).
+  const XLSX = req('xlsx');
+  const H = ['Submit Date', 'Submitter', 'Resolved Date', 'Last Modified Date', 'Customer Company', 'Department', 'Customer Name', 'Priority', 'Status', 'Incident Type', 'Contract Number', 'Ticket ID', 'Description ', 'Assigned Group', 'Assigned Engineer'];
+  const exportFile = (name, count) => {
+    const rows = Array.from({ length: count }, (_, i) => {
+      const submit = new Date(Date.UTC(2026, 11, 1 + (i % 9), 2 + (i % 7), 10));
+      const resolved = i % 3 === 2 ? null : new Date(submit.getTime() + 3 * 3600e3);
+      return [submit, 'svc_example', resolved, resolved || submit, 'Example Pte Ltd', 'IT', ['Alex Example', 'Jamie Example', 'Chris Example'][i % 3], 'Medium', resolved ? 'Resolved' : 'Assigned', 'User Service Request', 'CN-EXAMPLE-1', `INC${String(900000000 + i).padStart(12, '0')}`, `Fictional ticket ${i}`, ['NCC_EUC', 'NCCS_EUC'][i % 2], ['Eng One', 'Eng Two'][i % 2]];
+    });
+    const book = XLSX.utils.book_new();
+    for (let k = 1; k <= 3; k++) XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[]]), `${k}-AsiaPac All Tickets Report - `);
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([H, ...rows], { cellDates: true, dateNF: 'dd/mm/yyyy hh:mm:ss' }), '4-AsiaPac All Tickets Report - ');
+    return { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx', cellDates: true }) };
+  };
+
 try {
   // ---------- 1. WhatsApp section inside /app/ exports exactly the golden image ----------
   const fx = visualFixtures().hostile;
@@ -331,19 +346,6 @@ try {
   // ---------- 12. One BMC export for all three tabs (owner, 2026-12-15) ----------
   {
     // A FICTIONAL export shaped like the BMC one: its column names, data on the 4th sheet, real Excel dates.
-    const XLSX = req('xlsx');
-    const H = ['Submit Date', 'Submitter', 'Resolved Date', 'Last Modified Date', 'Customer Company', 'Department', 'Customer Name', 'Priority', 'Status', 'Incident Type', 'Contract Number', 'Ticket ID', 'Description ', 'Assigned Group', 'Assigned Engineer'];
-    const exportFile = (name, count) => {
-      const rows = Array.from({ length: count }, (_, i) => {
-        const submit = new Date(Date.UTC(2026, 11, 1 + (i % 9), 2 + (i % 7), 10));
-        const resolved = i % 3 === 2 ? null : new Date(submit.getTime() + 3 * 3600e3);
-        return [submit, 'svc_example', resolved, resolved || submit, 'Example Pte Ltd', 'IT', ['Alex Example', 'Jamie Example', 'Chris Example'][i % 3], 'Medium', resolved ? 'Resolved' : 'Assigned', 'User Service Request', 'CN-EXAMPLE-1', `INC${String(900000000 + i).padStart(12, '0')}`, `Fictional ticket ${i}`, ['NCC_EUC', 'NCCS_EUC'][i % 2], ['Eng One', 'Eng Two'][i % 2]];
-      });
-      const book = XLSX.utils.book_new();
-      for (let k = 1; k <= 3; k++) XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[]]), `${k}-AsiaPac All Tickets Report - `);
-      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([H, ...rows], { cellDates: true, dateNF: 'dd/mm/yyyy hh:mm:ss' }), '4-AsiaPac All Tickets Report - ');
-      return { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx', cellDates: true }) };
-    };
     const uctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const outside = [];
     await uctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => { outside.push(route.request().url()); return route.abort(); });
@@ -436,6 +438,115 @@ try {
     await octx.close();
   }
   ok('Email: Open in Outlook + paste report copies the formatted report and opens a new message with To, Cc and the preview subject (no script)');
+
+  // ---------- 14. Codex bug check findings (2026-12-15): CX-2, CX-4, CX-5, CX-6, CX-9, CX-11, CX-12 ----------
+  {
+    const cctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    await cctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
+    await cctx.addInitScript(() => {
+      // Files whose name starts with "slow" take 1.5 s to read (CX-6); mailto launches are captured (CX-2).
+      for (const method of ['arrayBuffer', 'text']) {
+        const original = Blob.prototype[method];
+        Blob.prototype[method] = function () { const p = original.call(this); return String(this.name || '').startsWith('slow') ? p.then((v) => new Promise((done) => setTimeout(() => done(v), 1500))) : p; };
+      }
+      window.__mailto = [];
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (this.href.startsWith('mailto:')) window.__mailto.push(this.href); else click.call(this); };
+    });
+    const cp = await cctx.newPage();
+    const cerr = [];
+    cp.on('pageerror', (e) => cerr.push(e.message));
+    cp.on('dialog', (d) => d.accept().catch(() => {}));
+    await cp.goto(site + 'app/#/survey');
+    const sv = cp.frameLocator('iframe[title="Customer Survey"]');
+    const em = cp.frameLocator('iframe[title="Email Reports"]');
+    await sv.locator('#ticketSample').waitFor();
+    const badges = () => cp.locator('.tool-tab-badge').evaluateAll((list) => list.map((b) => b.textContent));
+    const settle = (name) => cp.waitForFunction((n) => document.querySelector('.shared-file-name')?.textContent === n && document.querySelectorAll('.tool-tab-badge').length === 3 && !document.querySelector('.tool-tab-badge-busy'), name, { timeout: 30000 });
+    const pick = async (file) => { const fc = cp.waitForEvent('filechooser'); await cp.locator('.shared-file-button').click(); (await fc).setFiles(file); };
+    const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+
+    // CX-9: an unrelated file is not "loaded" anywhere.
+    await pick(csv('colours.csv', 'Colour,Size\nBlue,Large\n'));
+    await settle('colours.csv');
+    assert.deepEqual(await badges(), ['!', '!', '!'], 'CX-9: an unrelated CSV is flagged in every tab');
+    assert.match(await cp.locator('.tool-tab-badge').first().getAttribute('title'), /choose the required columns/);
+
+    // CX-11: a file whose name starts with "Reading " still settles.
+    await pick(exportFile('Reading December.xlsx', 12));
+    await settle('Reading December.xlsx');
+    assert.deepEqual(await badges(), ['✓', '✓', '✓'], 'CX-11');
+
+    // CX-6: a slow, older read never overwrites the newer file.
+    await pick(exportFile('slow.xlsx', 15));
+    await pick(exportFile('quick.xlsx', 9));
+    await settle('quick.xlsx');
+    await cp.waitForTimeout(2500); // let the slow read finish
+    assert.deepEqual(await badges(), ['✓', '✓', '✓'], 'CX-6: every tab keeps the newest file');
+    assert.match(await em.locator('#importInfo').innerText(), /quick\.xlsx · 9 rows/, 'CX-6: Email keeps quick.xlsx');
+    assert.match(await sv.locator('#ticketInfo').innerText(), /^quick\.xlsx · 9 rows/);
+    assert.match(await cp.locator('.tool-tab-badge').first().getAttribute('title'), /quick\.xlsx · 9 rows/, 'CX-6: WhatsApp keeps quick.xlsx');
+
+    // CX-5: a different file with the same name inside one tab is flagged.
+    await cp.locator('.tool-tab', { hasText: 'Email Reports' }).click();
+    await cp.waitForTimeout(400);
+    if (await em.locator('#modal').isVisible()) await em.locator('#modalClose').click();
+    await em.locator('#fileInput').setInputFiles(exportFile('quick.xlsx', 4));
+    await cp.waitForFunction(() => document.querySelectorAll('.tool-tab-badge-warn').length === 1);
+    assert.deepEqual(await badges(), ['✓', '!', '✓'], 'CX-5');
+    assert.match(await cp.locator('.tool-tab-badge-warn').getAttribute('title'), /different file also named quick\.xlsx/);
+
+    // CX-4: a broken replacement keeps the last good report and says so, even after a scope change.
+    await em.locator('#fileInput').setInputFiles({ name: 'bad.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from([1, 2, 3]) });
+    await em.locator('#fileWarning').filter({ hasText: 'Could not read bad.xlsx' }).waitFor();
+    assert.match(await em.locator('#fileWarning').innerText(), /The report below still uses quick\.xlsx\./);
+    await em.locator('#eventFilter').selectOption('include');
+    assert.match(await em.locator('#fileWarning').innerText(), /Could not read bad\.xlsx[\s\S]*still uses quick\.xlsx/, 'CX-4: the warning stays after a scope change');
+    assert.ok(await em.locator('#result').isVisible());
+
+    // CX-2: a pending Gmail/Outlook confirmation is cancelled when the tickets change.
+    await cp.locator('.tool-tab', { hasText: 'Customer Survey' }).click();
+    await pick(exportFile('survey.xlsx', 9));
+    await settle('survey.xlsx');
+    await sv.locator('#directorySample').click();
+    await sv.locator('#editDraft').click();
+    await sv.locator('#draftLink').fill('https://forms.example.com/r/x');
+    await sv.locator('#draftDone').click();
+    for (const g of await sv.locator('[data-group]').all()) if (!(await g.isChecked())) await g.check();
+    await sv.locator('#match').click();
+    await sv.locator('#review').waitFor();
+    await sv.locator('#confirmUnique:not([disabled])').click();
+    await sv.locator('#openOutlook').click();
+    assert.ok(await sv.locator('#sendDialog').evaluate((d) => d.open));
+    await pick(exportFile('newer.xlsx', 6));
+    await settle('newer.xlsx');
+    assert.ok(await sv.locator('#sendDialog').evaluate((d) => !d.open), 'CX-2: the old confirmation is closed');
+    const frame = cp.frames().find((f) => f.url().includes('/customer-survey/'));
+    assert.deepEqual(await frame.evaluate(() => window.__mailto), [], 'CX-2: nothing was opened for the old recipients');
+    assert.deepEqual(cerr, []);
+    await cctx.close();
+
+    // CX-12: an unreadable workbook is not "loaded data": no leave-page question.
+    const lctx = await browser.newContext();
+    await lctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
+    const lp = await lctx.newPage();
+    let asked = false;
+    lp.on('dialog', (d) => { if (d.type() === 'beforeunload') { asked = true; d.dismiss().catch(() => {}); } else d.accept().catch(() => {}); });
+    await lp.goto(site + 'app/#/survey');
+    await lp.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
+    const empty = req('xlsx');
+    const emptyBook = empty.utils.book_new();
+    empty.utils.book_append_sheet(emptyBook, empty.utils.aoa_to_sheet([[]]), 'Sheet1');
+    const fc = lp.waitForEvent('filechooser');
+    await lp.locator('.shared-file-button').click();
+    (await fc).setFiles({ name: 'empty.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: empty.write(emptyBook, { type: 'buffer', bookType: 'xlsx' }) });
+    await lp.waitForFunction(() => document.querySelectorAll('.tool-tab-badge').length === 3 && !document.querySelector('.tool-tab-badge-busy'), null, { timeout: 30000 });
+    await lp.close({ runBeforeUnload: true });
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(asked, false, 'CX-12: no leave-page question for an unreadable workbook');
+    await lctx.close();
+  }
+  ok('Codex findings: unrelated file flagged (CX-9), "Reading …" name settles (CX-11), newest file wins (CX-6), same-name different file flagged (CX-5), broken Email upload keeps and names the last good file (CX-4), Survey confirmation cancelled by new data (CX-2), unreadable workbook asks nothing on leave (CX-12)');
 } finally {
   await browser.close();
   server.close();

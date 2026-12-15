@@ -151,5 +151,31 @@ try{
  await page.locator('#directorySample').click();await page.locator('#match').click();await page.locator('#clear').click();await page.waitForTimeout(100);assert.ok(await page.locator('#match').isDisabled());assert.ok(await page.locator('#review').isHidden());assert.equal(await page.locator('#confirmed').textContent(),'');
  assert.equal(await page.evaluate(()=>localStorage.length),0);assert.equal(await page.evaluate(()=>sessionStorage.length),0);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  await page.locator('#ticketSample').click();await page.locator('#directorySample').click();await page.reload();assert.ok(await page.locator('#match').isDisabled());
+ // Codex bug check (2026-12-15): CX-1 customer in To, CX-3 Confirm all after a manual change, CX-8 apostrophe address, CX-10 over-long message.
+ {
+  const T=`Ticket ID,Customer Name,Status,Resolved Date,Assigned Group\nINC-CX-1,Alex Example,Resolved,2026-11-10 09:00,NCC_EUC\nINC-CX-2,Jamie Example,Resolved,2026-11-10 10:00,NCC_EUC\nINC-CX-3,Robin Example,Resolved,2026-11-10 11:00,NCC_EUC\n`;
+  const D=`Name,Email\nAlex Example,alex.o'neil@example.com\nJamie Example,jamie@example.com\nRobin Example,robin@example.com\n`;
+  await page.locator('#ticketFile').setInputFiles({name:'cx.csv',mimeType:'text/csv',buffer:Buffer.from(T)});await page.waitForFunction(()=>/^cx\.csv · 3 rows/.test(document.getElementById('ticketInfo').textContent));
+  await page.locator('#directoryFile').setInputFiles({name:'cx-dir.csv',mimeType:'text/csv',buffer:Buffer.from(D)});await page.waitForFunction(()=>/^cx-dir\.csv · 3 rows/.test(document.getElementById('directoryInfo').textContent));
+  await page.locator('[data-group="NCC_EUC"]').check();await page.locator('#match').click();await page.locator('#review').waitFor();
+  // CX-3: row 3 is changed from Robin to Jamie by hand: Confirm all leaves it for its own Confirm.
+  const third=page.locator('#reviewRows tr').nth(2);await third.locator('[data-search]').fill('jamie');await third.locator('[data-choice]').selectOption({label:'Jamie Example — jamie@example.com'});
+  assert.match(await page.locator('#confirmUnique').innerText(),/\(2\)$/,'CX-3: the changed row is not counted');
+  page.once('dialog',d=>d.accept());await page.locator('#confirmUnique').click();
+  assert.match(await page.locator('#counts').innerText(),/2 confirmed/);assert.equal(await third.locator('[data-choice]').inputValue()!=='',true,'the manual choice stays selected');
+  // CX-8: the apostrophe address reaches BCC (2 people, nothing silently dropped).
+  assert.match(await page.locator('#draftRecipients').textContent(),/^2 recipients in BCC from 2 confirmed tickets\.$/);
+  await page.locator('#editDraft').click();await page.locator('#draftLink').fill('https://forms.example.com/r/cx');
+  // CX-1: a customer in To is refused.
+  await page.locator('#draftTo').fill('team@example.com; JAMIE@example.com');await page.locator('#draftDone').click();
+  await page.locator('#openOutlook').click();assert.match(await page.locator('#draftStatus').textContent(),/To line has a customer address \(JAMIE@example\.com\)/,'CX-1');
+  await page.locator('#draftClose').click();
+  await page.locator('#editDraft').click();await page.locator('#draftTo').fill('');
+  // CX-10: a message too long for a link is refused with the real reason.
+  await page.locator('#draftMessage').fill('调查'.repeat(500)+' {link}');await page.locator('#draftDone').click();
+  await page.locator('#openGmail').click();assert.match(await page.locator('#draftStatus').textContent(),/message is too long to open in Gmail/,'CX-10');
+  assert.ok(await page.locator('#sendDialog').evaluate(d=>!d.open));
+  await page.locator('#forgetSettings').evaluate(b=>b.click());
+ }
  console.log('PASS: sample imports, ambiguity, deliberate per-row confirmation, manual search, stale decision clearing, hostile text, invalid emails, Resolved-day and group scope, BCC draft (.eml/.ps1/Gmail, cancel gives no file or tab), remembered settings without customer data, clear/reload, no external requests');
 }finally{await browser.close();}

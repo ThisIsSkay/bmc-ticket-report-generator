@@ -15,11 +15,16 @@ let sources={},results=[],entries=[],decisions=new Map(),chosen=new Map(),search
 // Only draft text, group ticks and date order are remembered (lib/settings.mjs); never ticket or customer data.
 const store=(()=>{try{return window.localStorage}catch{return null}})()
 // Read by /app/ for its "Leave this page?" warning (owner, 2026-12-15): true while a file is loaded.
-window.bmcHasData=()=>Object.keys(sources).length>0;
+window.bmcHasData=()=>Object.values(sources).some(source=>source?.table); // CX-12: a rejected or unreadable file is not loaded data
 let settings=loadSettings(store),scope={prep:null,day:'',meta:[]};
 const remember=()=>saveSettings(store,settings);
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}
-function invalidate(){generation++;if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);}
+// The exact 'Reading ...' text each panel shows while a file is read (CX-11).
+const readingText={ticket:'',directory:''};
+// Size and modified time of each loaded file (CX-5): two exports can share a name.
+const fileSig={ticket:'',directory:''};
+function invalidate(){generation++;if($('sendDialog')?.open)closeSend(); // CX-2: a pending Gmail/Outlook confirmation belongs to the old data
+if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);}
 function mapping(kind){return Object.fromEntries(Object.keys(fields[kind]).map(key=>[key,$(`${kind}-${key}`).value]));}
 // File settings and column choices fold away on phones. They open when a required column
 // is missing or the file cannot be read, and always on wide screens.
@@ -68,7 +73,7 @@ async function importFile(kind,file){
  const still=()=>previous?' Still using '+previous+'.':'';
  const isCsv=/\.(csv|txt)$/i.test(file.name);
  let buffer=null;
- info.textContent='Reading '+file.name+'…';
+ info.textContent=readingText[kind]='Reading '+file.name+'…';
  try{
   if(file.size>20*1024*1024)throw Error('Maximum file size is 20 MiB.');
   buffer=await file.arrayBuffer();
@@ -88,6 +93,7 @@ async function importFile(kind,file){
   // Accepted: now replace the current file.
   if(isCsv)rawSources[kind]={name:file.name,buffer};else delete rawSources[kind];
   delete sources[kind];invalidate();
+  fileSig[kind]=`${file.size}:${file.lastModified}`;
   load(kind,file.name,sheets,raw);
  }catch(e){
   if(version!==versions[kind])return;
@@ -102,9 +108,9 @@ async function importFile(kind,file){
 // On the standalone page there is no parent, so nothing is sent.
 function reportTicketFile(){
  if(window.parent===window)return;
- const detail=$('ticketInfo').textContent;if(/^Reading /.test(detail))return;
+ const detail=$('ticketInfo').textContent;if(detail===readingText.ticket)return; // CX-11: not every name starting with "Reading " is our message
  const name=sources.ticket?.name||'';
- try{window.parent.postMessage({type:'bmc-ticket-file',name,ok:Boolean(name)&&/ · [\d,]+ rows/.test(detail),detail},location.origin);}catch{}
+ try{window.parent.postMessage({type:'bmc-ticket-file',name,sig:name?fileSig.ticket:'',ok:Boolean(name)&&/ · [\d,]+ rows/.test(detail)&&!$('ticketSettingsState').classList.contains('missing'),detail:$('ticketSettingsState').classList.contains('missing')?detail+$('ticketSettingsState').textContent.replace(/^ · /,' · '):detail,detail},location.origin);}catch{}
 }
 // A File from the parent window is copied into this page first: its ArrayBuffer would
 // otherwise belong to the parent, and the Excel reader does not recognise it.
@@ -136,11 +142,11 @@ for(const kind of ['ticket','directory']){
   // Decode first; a failed retry keeps whatever is loaded now.
   try{sheets={CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))};}catch(e){const still=sources[kind]?.name?' Still using '+sources[kind].name+'.':'';$(kind+'Info').textContent=raw.name+' — '+e.message+still;message(e.message+still,true);return;}
   delete sources[kind];invalidate();load(kind,raw.name,sheets);});
- $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();syncSettings(kind);if(kind==='ticket')refreshScope(true);message('Mapping changed. Run matching again; previous decisions were cleared.');});
+ $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();syncSettings(kind);if(kind==='ticket'){refreshScope(true);reportTicketFile();}message('Mapping changed. Run matching again; previous decisions were cleared.');});
 }
-$('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','NCC_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','NCCS_EUC'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','NCC_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','NCC_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','NCC_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};
+$('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;fileSig.ticket='';load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','NCC_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','NCCS_EUC'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','NCC_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','NCC_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','NCC_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};
 $('directorySample').onclick=()=>{versions.directory++;delete rawSources.directory;load('directory','Fictional directory',{Sample:[['Name','Email'],['Alex Example','alex@example.com'],['Jamie Example','jamie@example.com'],['Chris Example','chris.one@example.com'],['Chris Example','chris.two@example.com']]});};
-$('match').onclick=async()=>{let runId;try{invalidate();runId=generation;const tm=mapping('ticket'),dm=mapping('directory');if(!tm.name||!dm.email)throw Error('Map the requester name and the directory email first.');if(['name',...NAME_PARTS].some(key=>dm[key]&&dm[key]===dm.email))throw Error('Name and email must use different columns.');const groups=activeGroups(),problem=scopeProblem(scope.prep||{ready:false,reason:'Load a BMC export first.'},scope.day,groups);if(problem)throw Error(problem);const table=sources.ticket.table,picked=scopedIndexes(scope.prep,scope.day,groups),byIndex=new Map(scope.prep.tickets.map(t=>[t.index,t]));scope.meta=picked.map(i=>byIndex.get(i));const data=directory(sources.directory.table.rows,dm);entries=data.entries;const requests=requestsFromRows(picked.map(i=>table.rows[i]),tm,picked.map(i=>table.rowNumbers[i]));message(`Matching ${requests.length} ticket rows resolved on ${scope.day} against ${entries.length} directory records… You can clear or replace files to cancel.`);$('match').disabled=true;results=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('./lib/worker.mjs',import.meta.url),{type:'module'});activeWorker=worker;cancelMatching=()=>reject(Error('Matching cancelled.'));worker.onmessage=event=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;if(event.data.error)reject(Error(event.data.error));else resolve(event.data.results);};worker.onerror=()=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;reject(Error('Matching worker failed. Narrow the files and try again.'));};worker.postMessage({requests,entries});});if(runId!==generation)return;$('validation').hidden=false;const guessedCount=entries.filter(e=>e.guessed).length;$('validationSummary').textContent=`${entries.length} directory records${guessedCount?` (${guessedCount===entries.length?'no names: every name':`${guessedCount} without a name: ${guessedCount===1?'that name':'those names'}`} guessed from the email address)`:''}; ${data.duplicates} identical duplicate rows merged; ${data.invalid} invalid records cannot be confirmed.`;$('validationRows').innerHTML=entries.filter(e=>e.warnings.length).slice(0,100).map(e=>`<p>${escape(e.name)} — ${escape(e.email)}: ${escape(e.warnings.join('; '))}</p>`).join('')+(entries.filter(e=>e.warnings.length).length>100?'<p>First 100 warnings shown. Correct the directory and re-upload.</p>':'');$('review').hidden=false;// Owner, 2026-12-14: a unique proposal arrives with its person pre-selected (not confirmed).
+$('match').onclick=async()=>{let runId;try{invalidate();runId=generation;const tm=mapping('ticket'),dm=mapping('directory');if(!tm.name||!dm.email)throw Error('Map the requester name and the directory email first.');if(['name',...NAME_PARTS].some(key=>dm[key]&&dm[key]===dm.email))throw Error('Name and email must use different columns.');const groups=activeGroups(),problem=scopeProblem(scope.prep||{ready:false,reason:'Load a BMC export first.'},scope.day,groups);if(problem)throw Error(problem);const table=sources.ticket.table,picked=scopedIndexes(scope.prep,scope.day,groups),byIndex=new Map(scope.prep.tickets.map(t=>[t.index,t]));scope.meta=picked.map(i=>byIndex.get(i));const data=directory(sources.directory.table.rows,dm);entries=data.entries;const requests=requestsFromRows(picked.map(i=>table.rows[i]),tm,picked.map(i=>table.rowNumbers[i]),tm.ticket?table.rows.map(row=>row[tm.ticket]):null);message(`Matching ${requests.length} ticket rows resolved on ${scope.day} against ${entries.length} directory records… You can clear or replace files to cancel.`);$('match').disabled=true;results=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('./lib/worker.mjs',import.meta.url),{type:'module'});activeWorker=worker;cancelMatching=()=>reject(Error('Matching cancelled.'));worker.onmessage=event=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;if(event.data.error)reject(Error(event.data.error));else resolve(event.data.results);};worker.onerror=()=>{if(runId!==generation)return;worker.terminate();activeWorker=null;cancelMatching=null;reject(Error('Matching worker failed. Narrow the files and try again.'));};worker.postMessage({requests,entries});});if(runId!==generation)return;$('validation').hidden=false;const guessedCount=entries.filter(e=>e.guessed).length;$('validationSummary').textContent=`${entries.length} directory records${guessedCount?` (${guessedCount===entries.length?'no names: every name':`${guessedCount} without a name: ${guessedCount===1?'that name':'those names'}`} guessed from the email address)`:''}; ${data.duplicates} identical duplicate rows merged; ${data.invalid} invalid records cannot be confirmed.`;$('validationRows').innerHTML=entries.filter(e=>e.warnings.length).slice(0,100).map(e=>`<p>${escape(e.name)} — ${escape(e.email)}: ${escape(e.warnings.join('; '))}</p>`).join('')+(entries.filter(e=>e.warnings.length).length>100?'<p>First 100 warnings shown. Correct the directory and re-upload.</p>':'');$('review').hidden=false;// Owner, 2026-12-14: a unique proposal arrives with its person pre-selected (not confirmed).
  for(const r of results){const pick=defaultPick(r);if(pick)chosen.set(r.id,pick.entry.id);}
  message('The likely person is selected where there is one clear candidate; nothing is confirmed yet. Confirm all unique proposals covers the strongest matches; check and confirm the others row by row.');render();}catch(e){if(runId===generation)message(e.message,true);}finally{if(runId===generation)$('match').disabled=false;}};
 function candidateOptions(r,query=''){
@@ -169,7 +175,8 @@ function defaultPick(r){
  const strong=r.candidates.filter(c=>c.tier<=5);
  return r.candidates.length===1||(best.tier<=5&&strong.length===1)?best:null;
 }
-function uniqueToConfirm(){return results.filter(r=>r.status==='Unique proposal'&&!r.duplicateTicket&&!decisions.has(r.id)&&entries[chosen.get(r.id)]?.valid);}
+// CX-3: only rows still showing the proposed person; a row where someone else was picked needs its own Confirm.
+function uniqueToConfirm(){return results.filter(r=>r.status==='Unique proposal'&&!r.duplicateTicket&&!decisions.has(r.id)&&chosen.get(r.id)===r.candidates[0]?.entry.id&&entries[chosen.get(r.id)]?.valid);}
 $('confirmUnique').onclick=()=>{
  const rows=uniqueToConfirm();if(!rows.length)return;
  if(!confirm(`Confirm ${rows.length} unique proposal${rows.length===1?'':'s'}?\n\nEach requester's name matches exactly one person in the directory. Names alone do not prove identity: check the list in step 5 before creating the draft.`))return;
@@ -275,18 +282,21 @@ let pendingCompose=null;
 function openCompose(kind){
  const c=COMPOSE[kind],d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
  const g=c.build({...d,bcc:d.recipients}),name=kind==='gmail'?'Gmail':'Outlook';
+ if(g.tooLong){draftNotice(`The message is too long to open in ${name} from a link. Shorten the message, or use the .eml or .ps1 draft instead.`,true);return;}
  $('sendDialogTitle').textContent=kind==='gmail'?'Open a new Gmail message in this browser?':'Open a new message in Outlook?';
  const row=(label,value)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;return [dt,dd];};
  $('sendSummary').replaceChildren(...row('Resolved on',scope.day),...row('Groups',activeGroups().map(groupLabel).join(', ')),...row('BCC',`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} (from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'})`),...row('To',d.to.trim()||'(empty)'),...row('Subject',d.subject.trim()));
  $('sendNote').textContent=[g.bccInUrl?c.passed:`The list is too long for one ${name} link: the BCC addresses will be copied so you can paste them into Bcc.`,`Nothing is sent: check the message in ${name}, then press Send yourself.`].join(' ');
  $('sendConfirm').textContent=kind==='gmail'?'Open in Gmail':'Open in Outlook';
- pendingCompose={kind,g};
+ pendingCompose={kind,g,generation};
  const dialog=$('sendDialog');if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
  $('sendConfirm').focus();
 }
 function closeSend(){const dialog=$('sendDialog');pendingCompose=null;if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');}
 function launchCompose(){
- if(!pendingCompose)return;const {kind,g}=pendingCompose;closeSend();
+ if(!pendingCompose)return;const {kind,g,generation:openedFor}=pendingCompose;closeSend();
+ // CX-2: files, mappings or decisions changed while the dialog was open: start again from the review.
+ if(openedFor!==generation){draftNotice('The tickets or recipients changed while this was open. Check the confirmed recipients, then open the draft again.',true);return;}
  // Copy before opening: the clipboard needs this page to have focus.
  const copying=g.bccInUrl?null:copyText(bccText(g.recipients));
  if(kind==='gmail'){const tab=window.open(g.url,'_blank');if(!tab){draftNotice('The browser blocked the Gmail tab. Allow pop-ups for this site and try again.',true);return;}try{tab.opener=null;}catch{}}

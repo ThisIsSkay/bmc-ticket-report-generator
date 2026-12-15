@@ -66,8 +66,8 @@ export function UnifiedApp() {
       // A section's page announces it is ready: hand it the shared file if it has not had it.
       if (event.data?.type === 'bmc-ready') { frameLoaded.current[from.id] = true; deliver(from.id, sharedRef.current); return }
       if (event.data?.type !== 'bmc-ticket-file') return
-      const { name, ok, detail } = event.data as FileStatus
-      setStatus((state) => ({ ...state, [from.id]: { name: String(name || ''), ok: Boolean(ok), detail: String(detail || '') } }))
+      const { name, ok, detail, sig } = event.data as FileStatus
+      setStatus((state) => ({ ...state, [from.id]: { name: String(name || ''), ok: Boolean(ok), detail: String(detail || ''), sig: typeof sig === 'string' ? sig : undefined } }))
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -207,7 +207,7 @@ export function UnifiedApp() {
 }
 
 interface SharedFile { file: File; id: number; at: Date }
-interface FileStatus { name: string; ok: boolean; detail: string }
+interface FileStatus { name: string; ok: boolean; detail: string; sig?: string }
 type TabState = { kind: 'busy' | 'ok' | 'warn'; text: string }
 
 const LABELS: Record<ToolId, string> = Object.fromEntries(TOOLS.map((item) => [item.id, item.short])) as Record<ToolId, string>
@@ -217,6 +217,8 @@ function tabState(shared: SharedFile, value: FileStatus | undefined): TabState {
   if (!value) return { kind: 'busy', text: 'Loading the BMC export…' }
   if (!value.ok) return { kind: 'warn', text: value.detail || 'The BMC export could not be loaded here.' }
   if (value.name !== shared.file.name) return { kind: 'warn', text: `This tab now uses ${value.name}, not ${shared.file.name}.` }
+  // CX-5: two exports can share a name; size and modified time tell them apart.
+  if (value.sig !== undefined && value.sig !== `${shared.file.size}:${shared.file.lastModified}`) return { kind: 'warn', text: `This tab now uses a different file also named ${value.name}.` }
   return { kind: 'ok', text: value.detail || `${value.name} loaded` }
 }
 

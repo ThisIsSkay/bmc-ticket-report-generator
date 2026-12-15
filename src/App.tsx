@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BarChart3, ChevronDown, FileSearch, FileUp, Moon, Settings2, SlidersHorizontal, Sun, Table2, Users } from 'lucide-react'
 import { UploadScreen } from './screens/UploadScreen'
 import { ColumnMappingScreen } from './screens/ColumnMappingScreen'
@@ -55,7 +55,7 @@ export interface AppProps {
   /** /app/ only: a BMC export chosen once in the tool bar for every section (owner, 2026-12-15). */
   sharedFile?: { file: File; id: number } | null
   /** /app/ only: the loaded file and whether it worked, for the tool bar's per-tab status. */
-  onFileStatus?: (status: { name: string; ok: boolean; detail: string }) => void
+  onFileStatus?: (status: { name: string; ok: boolean; detail: string; sig?: string }) => void
 }
 
 export default function App({ theme: controlledTheme, onThemeChange, onDataChange, sharedFile, onFileStatus }: AppProps = {}) {
@@ -69,6 +69,10 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   const [error, setError] = useState('')
   // Counts every import attempt, so /app/ hears back even when the same file is loaded again.
   const [importCount, setImportCount] = useState(0)
+  // CX-6 (2026-12-15): only the newest file chosen may load; a slower, older read is dropped.
+  const importSeq = useRef(0)
+  // CX-5: size and modified time of the loaded file, so /app/ can tell two same-named exports apart.
+  const [fileSig, setFileSig] = useState('')
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>(() => loadColumnMapping())
   const [config, setConfig] = useState<AppConfig>(() => loadConfig())
   const [feedback, setFeedback] = useState<FeedbackValues>(() => loadFeedback())
@@ -130,12 +134,16 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   }
 
   const openFile = async (file: File) => {
+    const seq = ++importSeq.current
     setError('')
     try {
       const next = await parseWorkbookFile(file)
+      if (seq !== importSeq.current) return
       const sheet = recommendWorksheet(next)
       importWorksheet(next, sheet, true)
+      setFileSig(`${file.size}:${file.lastModified}`)
     } catch (err) {
+      if (seq !== importSeq.current) return
       setParsed(null)
       setError(err instanceof Error ? err.message : 'The file could not be imported.')
       setScreen('upload')
@@ -150,8 +158,15 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   }, [sharedFile?.id])
   useEffect(() => {
     if (!onFileStatus || (!fileName && !error)) return
-    onFileStatus({ name: fileName, ok: rows.length > 0 && !error, detail: error || `${fileName} · ${rows.length.toLocaleString()} rows` })
-  }, [fileName, rows.length, error, importCount, onFileStatus])
+    // CX-9: a file is only "loaded" for the report once the required columns are mapped.
+    const mapped = requiredColumnKeys.every((key) => Boolean(columnMapping[key]))
+    onFileStatus({
+      name: fileName,
+      sig: fileSig,
+      ok: rows.length > 0 && !error && mapped,
+      detail: error || (mapped ? `${fileName} · ${rows.length.toLocaleString()} rows` : `${fileName} · choose the required columns in Column Mapping`),
+    })
+  }, [fileName, rows.length, error, importCount, columnMapping, fileSig, onFileStatus])
 
   const selectWorksheet = (sheet = selectedSheet) => {
     if (!parsed || !sheet) return
@@ -164,6 +179,7 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   }
 
   const loadSample = async (directToDashboard = false) => {
+    const seq = ++importSeq.current
     setError('')
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}sample-bmc-export.xlsx`)
@@ -171,6 +187,8 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
       const blob = await response.blob()
       const file = new File([blob], 'sample-bmc-export.xlsx', { type: blob.type })
       const next = await parseWorkbookFile(file)
+      if (seq !== importSeq.current) return
+      setFileSig('')
       const sheet = next.sheetNames.includes('Tickets') ? 'Tickets' : recommendWorksheet(next)
       const imported = readWorksheet(next, sheet)
       const detected = autoDetectColumns(imported.headers, defaultColumnMapping)
