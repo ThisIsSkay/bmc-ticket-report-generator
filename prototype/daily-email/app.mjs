@@ -130,7 +130,7 @@ function importRows(headers,rows,filename,meta){state.file=filename;state.rows=r
  fillPendingGroups();applySetup();if(isMonthly()&&!$('asAt').value){$('asAt').value=dateDefault();state.settings.monthlyAsAt=$('asAt').value;}
  $('latestBtn').disabled=!state.tickets.length;
  state.date=lastActivityDate(state.tickets)||dateDefault();$('dateInput').value=state.date;
- text('fileLabel',filename);text('sourceMeta',meta||`${rows.length.toLocaleString()} rows loaded`);text('importInfo',`Source: ${filename} · ${rows.length.toLocaleString()} rows · ${headers.length} columns · ${state.tickets.length.toLocaleString()} records normalized`);
+ text('fileLabel',filename);text('sourceMeta',meta||`${rows.length.toLocaleString()} rows loaded`);reportTicketFile(!state.dataErrors.length&&state.tickets.length>0,state.dataErrors.length?state.dataWarnings[0]:`${filename} · ${rows.length.toLocaleString()} rows`);text('importInfo',`Source: ${filename} · ${rows.length.toLocaleString()} rows · ${headers.length} columns · ${state.tickets.length.toLocaleString()} records normalized`);
  refreshReport();
 }
 async function importFile(file){try{if(!file) return; const name=file.name;let book;
@@ -138,7 +138,13 @@ async function importFile(file){try{if(!file) return; const name=file.name;let b
  else if(/\.xlsx$/i.test(name)){book=await parseXlsx(await file.arrayBuffer());}
  else throw new Error('Choose an .xlsx or .csv file.');
  importRows(book.headers,book.rows,name,`${book.rows.length.toLocaleString()} rows · worksheet: ${book.name}`);
- }catch(error){$('fileWarning').hidden=false;$('fileWarning').textContent=error?.message||'Could not read the selected file';$('result').hidden=true;toast('Import failed.');}}
+ }catch(error){$('fileWarning').hidden=false;$('fileWarning').textContent=error?.message||'Could not read the selected file';$('result').hidden=true;toast('Import failed.');reportTicketFile(false,$('fileWarning').textContent,file?.name);}}
+// /app/ shared upload (owner, 2026-12-15): the shell loads one BMC export into every tab
+// and shows each tab's result. On the standalone page there is no parent, so nothing is sent.
+function reportTicketFile(ok,detail,name=state.file){if(window.parent===window)return;try{window.parent.postMessage({type:'bmc-ticket-file',name:name||'',ok,detail},location.origin);}catch{}}
+// A File from the parent window is copied into this page first (its ArrayBuffer would belong to the parent).
+window.bmcLoadTicketFile=(file)=>importFile(new File([file],file.name,{type:file.type,lastModified:file.lastModified}));
+if(window.parent!==window){try{window.parent.postMessage({type:'bmc-ready'},location.origin);}catch{}}
 function fillContracts(){
  const available=[...new Set(state.tickets.map(ticket=>ticket.contract))];
  const values=[...new Set([...available,...(state.contracts||[])])].sort((a,b)=>a.localeCompare(b));

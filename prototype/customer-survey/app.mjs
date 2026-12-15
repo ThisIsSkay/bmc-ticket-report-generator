@@ -78,6 +78,19 @@ async function importFile(kind,file){
   message(e.message+still(),true);
  }
 }
+// /app/ shared upload (owner, 2026-12-15): the shell loads one BMC export into every
+// tab through bmcLoadTicketFile and shows each tab's result from these reports.
+// On the standalone page there is no parent, so nothing is sent.
+function reportTicketFile(){
+ if(window.parent===window)return;
+ const detail=$('ticketInfo').textContent;if(/^Reading /.test(detail))return;
+ const name=sources.ticket?.name||'';
+ try{window.parent.postMessage({type:'bmc-ticket-file',name,ok:Boolean(name)&&/ · [\d,]+ rows/.test(detail),detail},location.origin);}catch{}
+}
+// A File from the parent window is copied into this page first: its ArrayBuffer would
+// otherwise belong to the parent, and the Excel reader does not recognise it.
+window.bmcLoadTicketFile=(file)=>importFile('ticket',new File([file],file.name,{type:file.type,lastModified:file.lastModified}));
+if(window.parent!==window){new MutationObserver(reportTicketFile).observe($('ticketInfo'),{childList:true,characterData:true,subtree:true});try{window.parent.postMessage({type:'bmc-ready'},location.origin);}catch{}}
 const PANELS={ticket:{panel:'tickets',button:'chooseTicket',one:'Drop one BMC export at a time.'},directory:{panel:'directory',button:'chooseDirectory',one:'Drop one directory file at a time.'}};
 for(const [kind,{panel:id,button,one}] of Object.entries(PANELS)){
  const panel=$(id);

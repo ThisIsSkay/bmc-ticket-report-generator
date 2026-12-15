@@ -52,9 +52,13 @@ export interface AppProps {
   onThemeChange?: (theme: AppTheme) => void
   /** /app/ only: told whether a workbook is loaded, for the "Leave this page?" warning. */
   onDataChange?: (hasData: boolean) => void
+  /** /app/ only: a BMC export chosen once in the tool bar for every section (owner, 2026-12-15). */
+  sharedFile?: { file: File; id: number } | null
+  /** /app/ only: the loaded file and whether it worked, for the tool bar's per-tab status. */
+  onFileStatus?: (status: { name: string; ok: boolean; detail: string }) => void
 }
 
-export default function App({ theme: controlledTheme, onThemeChange, onDataChange }: AppProps = {}) {
+export default function App({ theme: controlledTheme, onThemeChange, onDataChange, sharedFile, onFileStatus }: AppProps = {}) {
   const [screen, setScreen] = useState<Screen>('upload')
   const [parsed, setParsed] = useState<ParsedWorkbook | null>(null)
   const [selectedSheet, setSelectedSheet] = useState('')
@@ -63,6 +67,8 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   useEffect(() => { onDataChange?.(rows.length > 0) }, [rows.length, onDataChange])
   const [fileName, setFileName] = useState('')
   const [error, setError] = useState('')
+  // Counts every import attempt, so /app/ hears back even when the same file is loaded again.
+  const [importCount, setImportCount] = useState(0)
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>(() => loadColumnMapping())
   const [config, setConfig] = useState<AppConfig>(() => loadConfig())
   const [feedback, setFeedback] = useState<FeedbackValues>(() => loadFeedback())
@@ -120,6 +126,7 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
     setColumnMapping(detected)
     setError('')
     setScreen(preferSavedSetup && savedSetupWorksFor(detected) ? 'dashboard' : 'columns')
+    setImportCount((n) => n + 1)
   }
 
   const openFile = async (file: File) => {
@@ -132,8 +139,19 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
       setParsed(null)
       setError(err instanceof Error ? err.message : 'The file could not be imported.')
       setScreen('upload')
+      setImportCount((n) => n + 1)
     }
   }
+
+  // /app/ shared upload: open the file chosen in the tool bar, exactly like this page's own upload.
+  useEffect(() => {
+    if (sharedFile) void openFile(sharedFile.file)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedFile?.id])
+  useEffect(() => {
+    if (!onFileStatus || (!fileName && !error)) return
+    onFileStatus({ name: fileName, ok: rows.length > 0 && !error, detail: error || `${fileName} · ${rows.length.toLocaleString()} rows` })
+  }, [fileName, rows.length, error, importCount, onFileStatus])
 
   const selectWorksheet = (sheet = selectedSheet) => {
     if (!parsed || !sheet) return

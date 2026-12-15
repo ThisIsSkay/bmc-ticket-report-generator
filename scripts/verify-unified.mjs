@@ -284,14 +284,14 @@ try {
     // Closing with runBeforeUnload asks the page; returns true if it asked (and stays open after Cancel).
     const asksOnClose = async (lp) => {
       let asked = false;
-      const onDialog = (d) => { if (d.type() === 'beforeunload') { asked = true; d.dismiss(); } else d.accept(); };
+      const onDialog = (d) => { if (d.type() === 'beforeunload') { asked = true; d.dismiss().catch(() => {}); } else d.accept().catch(() => {}); };
       lp.on('dialog', onDialog);
       await lp.close({ runBeforeUnload: true });
       await new Promise((done) => setTimeout(done, 500));
       lp.off('dialog', onDialog);
       return asked && !lp.isClosed();
     };
-    const open = async (route) => { const lp = await lctx.newPage(); lp.on('dialog', (d) => { if (d.type() !== 'beforeunload') d.accept(); }); await lp.goto(site + 'app/#/' + route); return lp; };
+    const open = async (route) => { const lp = await lctx.newPage(); lp.on('dialog', (d) => { if (d.type() !== 'beforeunload') d.accept().catch(() => {}); }); await lp.goto(site + 'app/#/' + route); return lp; };
     // Nothing loaded: clicking around (tabs, theme) never asks.
     let lp = await open('survey');
     await lp.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
@@ -327,6 +327,69 @@ try {
     await lctx.close();
   }
   ok('"Leave this page?" appears only while a file is loaded in any section; Cancel keeps the work; Clear all data removes the question');
+
+  // ---------- 12. One BMC export for all three tabs (owner, 2026-12-15) ----------
+  {
+    // A FICTIONAL export shaped like the BMC one: its column names, data on the 4th sheet, real Excel dates.
+    const XLSX = req('xlsx');
+    const H = ['Submit Date', 'Submitter', 'Resolved Date', 'Last Modified Date', 'Customer Company', 'Department', 'Customer Name', 'Priority', 'Status', 'Incident Type', 'Contract Number', 'Ticket ID', 'Description ', 'Assigned Group', 'Assigned Engineer'];
+    const exportFile = (name, count) => {
+      const rows = Array.from({ length: count }, (_, i) => {
+        const submit = new Date(Date.UTC(2026, 11, 1 + (i % 9), 2 + (i % 7), 10));
+        const resolved = i % 3 === 2 ? null : new Date(submit.getTime() + 3 * 3600e3);
+        return [submit, 'svc_example', resolved, resolved || submit, 'Example Pte Ltd', 'IT', ['Alex Example', 'Jamie Example', 'Chris Example'][i % 3], 'Medium', resolved ? 'Resolved' : 'Assigned', 'User Service Request', 'CN-EXAMPLE-1', `INC${String(900000000 + i).padStart(12, '0')}`, `Fictional ticket ${i}`, ['NCC_EUC', 'NCCS_EUC'][i % 2], ['Eng One', 'Eng Two'][i % 2]];
+      });
+      const book = XLSX.utils.book_new();
+      for (let k = 1; k <= 3; k++) XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[]]), `${k}-AsiaPac All Tickets Report - `);
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([H, ...rows], { cellDates: true, dateNF: 'dd/mm/yyyy hh:mm:ss' }), '4-AsiaPac All Tickets Report - ');
+      return { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx', cellDates: true }) };
+    };
+    const uctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const outside = [];
+    await uctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => { outside.push(route.request().url()); return route.abort(); });
+    const up = await uctx.newPage();
+    const uerr = [];
+    up.on('pageerror', (e) => uerr.push(e.message));
+    up.on('dialog', (d) => d.accept().catch(() => {}));
+    await up.goto(site + 'app/#/survey'); // Email and WhatsApp are not opened yet: they must load it in the background
+    await up.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
+    assert.match(await up.locator('.shared-file-status').innerText(), /Once for all three tabs/);
+    // Settled = the bar shows this file and no tab is still reading it.
+    const settled = (name) => up.waitForFunction((n) => document.querySelector('.shared-file-name')?.textContent === n && document.querySelectorAll('.tool-tab-badge').length === 3 && !document.querySelector('.tool-tab-badge-busy'), name, { timeout: 30000 });
+    const badges = () => up.locator('.tool-tab-badge').evaluateAll((list) => list.map((b) => b.textContent));
+    const sv = up.frameLocator('iframe[title="Customer Survey"]');
+    const em = up.frameLocator('iframe[title="Email Reports"]');
+    const choose = async (file) => { const fc = up.waitForEvent('filechooser'); await up.locator('.shared-file-button').click(); (await fc).setFiles(file); await settled(file.name); };
+    await choose(exportFile('Fictional_Export_A.xlsx', 24));
+    assert.deepEqual(await badges(), ['✓', '✓', '✓'], 'all three tabs loaded the shared file');
+    assert.match(await up.locator('.shared-file-status').innerText(), /^Loaded in all three tabs/);
+    assert.match(await sv.locator('#ticketInfo').innerText(), /^Fictional_Export_A\.xlsx · 24 rows/);
+    assert.match(await em.locator('#importInfo').innerText(), /Fictional_Export_A\.xlsx · 24 rows/);
+    await up.locator('.tool-tab', { hasText: 'WhatsApp Report' }).click();
+    assert.match(await up.locator('.status-strip, header').first().innerText(), /Fictional_Export_A\.xlsx/);
+    // A new file replaces the old one everywhere.
+    await choose(exportFile('Fictional_Export_B.xlsx', 30));
+    assert.deepEqual(await badges(), ['✓', '✓', '✓']);
+    assert.match(await sv.locator('#ticketInfo').innerText(), /^Fictional_Export_B\.xlsx · 30 rows/);
+    assert.match(await em.locator('#importInfo').innerText(), /Fictional_Export_B\.xlsx · 30 rows/);
+    // The same file again (a re-downloaded export keeps its name): every tab reports back again.
+    await choose(exportFile('Fictional_Export_B.xlsx', 30));
+    assert.deepEqual(await badges(), ['✓', '✓', '✓'], 'loading the same file again settles in every tab');
+    // A different file loaded in one tab's own upload is flagged on that tab.
+    await up.locator('.tool-tab', { hasText: 'Customer Survey' }).click();
+    await sv.locator('#ticketSample').click();
+    await up.waitForFunction(() => document.querySelectorAll('.tool-tab-badge-warn').length === 1);
+    assert.deepEqual(await badges(), ['✓', '✓', '!']);
+    assert.match(await up.locator('.tool-tab-badge-warn').getAttribute('title'), /This tab now uses .+, not Fictional_Export_B\.xlsx/);
+    assert.match(await up.locator('.shared-file-status').innerText(), /^Check Survey:/);
+    // A file no tab can read is reported, not hidden.
+    await choose({ name: 'not-an-export.csv', mimeType: 'text/csv', buffer: Buffer.from('just one column\nx\n') });
+    assert.ok((await badges()).includes('!'), 'an unreadable file is flagged');
+    assert.deepEqual(outside, [], 'no outside requests');
+    assert.deepEqual(uerr, []);
+    await uctx.close();
+  }
+  ok('one BMC export for all three tabs: loaded in the background, replaced by a new file, a tab with another file flagged, an unreadable file reported');
 } finally {
   await browser.close();
   server.close();

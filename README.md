@@ -14,6 +14,8 @@ The unified app at **`/app/`** puts the three tools behind one tool bar: **Whats
 
 - **WhatsApp Report** is the live app itself. Its report image is byte-identical to the one exported from the original page (checked automatically).
 - **Email Reports** and **Customer Survey** are the same pages as the separate links above, shown inside the app and restyled to match. Their code, calculations and generated files are unchanged.
+- **One BMC export for all three tabs:** choose or drop the export once on **Load BMC export** in the tool bar. WhatsApp, Email and Survey each load it, exactly as if it had been chosen in that tab, and each tab shows ✓ (loaded) or ! (check this tab: hover for why). Each tab's own upload still works; a tab that then uses a different file shows !. The file stays in this browser tab only.
+- Closing or reloading `/app/` while a file is loaded asks "Leave this page?" first.
 - Each section keeps its own upload for now. Switching sections keeps your files and selections until you reload or close the tab.
 - The original pages stay available while the unified app is tested. The merge plan, safety checks and results are in [docs/merge/](docs/merge/).
 
@@ -224,7 +226,7 @@ For a full local preview of every page, including the email and survey pages ins
 ```bash
 npm run build:gh-pages && npm run stage:pages
 npx vite preview --mode github-pages      # then open /bmc-ticket-report-generator/app/
-NODE_PATH=<dir containing playwright> npm run verify:unified   # 9 browser checks of /app/
+NODE_PATH=<dir containing playwright> npm run verify:unified   # 16 browser checks of /app/
 ```
 
 `package-lock.json` is committed so that CI and local installs are reproducible; use `npm ci` rather than `npm install` unless you are intentionally changing dependencies.

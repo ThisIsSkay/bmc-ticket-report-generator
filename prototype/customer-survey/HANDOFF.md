@@ -1,5 +1,13 @@
 # Customer Survey handoff
 
+## Shared BMC export from /app/ — 2026-12-15 (Claude)
+
+`window.bmcLoadTicketFile(file)` lets the /app/ shell load the tool-bar file through
+`importFile('ticket', …)` (copied into this frame's realm first). A MutationObserver
+on `#ticketInfo` reports `{type:'bmc-ticket-file', name, ok, detail}` to the parent,
+and `{type:'bmc-ready'}` is posted at start-up. Standalone page: no parent, nothing
+sent. The directory is still uploaded here (owner keeps it on SharePoint).
+
 ## Gmail in the same browser — 2026-12-15 (Claude)
 
 Owner: "add in Gmail too, so it can open up gmail from the same browsers to bcc all

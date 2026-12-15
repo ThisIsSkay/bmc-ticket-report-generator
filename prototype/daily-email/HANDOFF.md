@@ -1,5 +1,13 @@
 # HANDOFF — email-theme bug-fix effort
 
+## Shared BMC export from /app/ — 2026-12-15 (Claude)
+
+`window.bmcLoadTicketFile(file)` lets the /app/ shell load its tool-bar file through
+`importFile` (copied into this frame's realm first). After each import (or import
+error) `reportTicketFile` posts `{type:'bmc-ticket-file', name, ok, detail}` to the
+parent; `{type:'bmc-ready'}` is posted at start-up. Standalone page: no parent,
+nothing sent. Report logic and outputs are unchanged.
+
 Read this file first if you are picking the work up. Keep it current: the
 branch must never be left in a state this file does not describe.
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { FileImage, Mail, Moon, Sun, Users } from 'lucide-react'
+import { FileImage, FileSpreadsheet, Mail, Moon, Sun, Users } from 'lucide-react'
 import { loadTheme, saveTheme } from '../lib/storage'
 import type { AppTheme } from '../lib/storage'
 import { frameHasPage, guardFileDrops, themeFrame } from './frameTheme'
@@ -23,6 +23,53 @@ export function UnifiedApp() {
   const [missing, setMissing] = useState<Partial<Record<ToolId, boolean>>>({})
 
   useEffect(() => { guardFileDrops(window) }, [])
+
+  // ---- One BMC export for every section (owner, 2026-12-15) ----
+  // The file chosen here is handed to each section's own import, exactly as if it had
+  // been chosen there: WhatsApp through a prop, Email and Survey through
+  // window.bmcLoadTicketFile in their frames. Each section reports back what it loaded.
+  // The file stays in this tab's memory only; each section's own upload still works.
+  const [shared, setShared] = useState<SharedFile | null>(null)
+  const sharedRef = useRef<SharedFile | null>(null)
+  sharedRef.current = shared
+  const [status, setStatus] = useState<Partial<Record<ToolId, FileStatus>>>({})
+  const delivered = useRef<Partial<Record<ToolId, number>>>({})
+  const frameLoaded = useRef<Partial<Record<ToolId, boolean>>>({})
+  const sharedInput = useRef<HTMLInputElement | null>(null)
+  const deliver = useCallback((id: ToolId, file: SharedFile | null) => {
+    if (!file || delivered.current[id] === file.id || !frameLoaded.current[id]) return
+    try {
+      const load = (frames.current[id]?.contentWindow as (Window & { bmcLoadTicketFile?: (f: File) => unknown }) | null | undefined)?.bmcLoadTicketFile
+      if (!load) return
+      delivered.current[id] = file.id
+      void load(file.file)
+    } catch { /* frame not ready or not same-origin */ }
+  }, [])
+  const chooseShared = (file: File | undefined) => {
+    if (!file) return
+    const next = { file, id: Date.now(), at: new Date() }
+    setShared(next)
+    setStatus({})
+    // Open every section now so each one reads the file in the background.
+    setVisited(TOOLS.map((item) => item.id))
+    for (const item of TOOLS) if (item.frameSrc) deliver(item.id, next)
+  }
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
+      const from = TOOLS.find((item) => item.frameSrc && frames.current[item.id]?.contentWindow === event.source)
+      if (!from) return
+      // A section's page announces it is ready: hand it the shared file if it has not had it.
+      // A new page in the frame starts empty, so it gets the file even if an earlier page had it.
+      if (event.data?.type === 'bmc-ready') { frameLoaded.current[from.id] = true; delete delivered.current[from.id]; deliver(from.id, sharedRef.current); return }
+      if (event.data?.type !== 'bmc-ticket-file') return
+      const { name, ok, detail } = event.data as FileStatus
+      setStatus((state) => ({ ...state, [from.id]: { name: String(name || ''), ok: Boolean(ok), detail: String(detail || '') } }))
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [deliver])
+  const onWhatsAppStatus = useCallback((value: FileStatus) => setStatus((state) => ({ ...state, whatsapp: value })), [])
 
   // Owner, 2026-12-15: ask "Leave this page?" before a reload or close would throw away
   // files loaded in any section. Nothing loaded: no question. Switching tabs never asks.
@@ -73,7 +120,10 @@ export function UnifiedApp() {
     try { guardFileDrops(frame?.contentWindow) } catch { /* not same-origin */ }
     setMissing((state) => ({ ...state, [id]: !frameHasPage(frame, TOOLS.find((item) => item.id === id)?.readySelector) }))
     setThemed((state) => ({ ...state, [id]: true }))
-  }, [theme])
+    frameLoaded.current[id] = true
+    deliver(id, sharedRef.current) // no-op if its 'bmc-ready' already got the file
+
+  }, [theme, deliver])
 
   return (
     <div className="unified-app" data-tool={tool}>
@@ -93,10 +143,25 @@ export function UnifiedApp() {
                 <Icon size={16} strokeWidth={2.4} aria-hidden="true" />
                 <span className="tool-tab-label">{label}</span>
                 <span className="tool-tab-short">{short}</span>
+                {shared && <TabBadge state={tabState(shared, status[id])} />}
               </button>
             )
           })}
         </nav>
+        <div
+          className="shared-file"
+          onDragOver={(event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault() }}
+          onDrop={(event) => { const file = event.dataTransfer?.files?.[0]; if (file) { event.preventDefault(); chooseShared(file) } }}
+        >
+          <input ref={sharedInput} type="file" accept=".xlsx,.csv" hidden aria-label="BMC export for all tabs" onChange={(event) => { chooseShared(event.target.files?.[0]); event.target.value = '' }} />
+          <button type="button" className="shared-file-button" onClick={() => sharedInput.current?.click()} title={shared ? `Choose another BMC export for all three tabs (now ${shared.file.name})` : 'Choose or drop the BMC export once; WhatsApp, Email and Survey all load it'}>
+            <FileSpreadsheet size={16} strokeWidth={2.3} aria-hidden="true" />
+            <span className="shared-file-text">
+              <span className="shared-file-name">{shared ? shared.file.name : 'Load BMC export'}</span>
+              <span className="shared-file-status" role="status" aria-live="polite">{summary(shared, status)}</span>
+            </span>
+          </button>
+        </div>
         <div className="tool-bar-actions">
           <span className="tool-privacy"><span className="tool-privacy-dot" aria-hidden="true" />Files stay in this browser</span>
           <button className="theme-toggle" type="button" onClick={() => setTheme((value) => (value === 'dark' ? 'light' : 'dark'))} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
@@ -111,7 +176,7 @@ export function UnifiedApp() {
           <section className="tool-pane tool-pane-native" hidden={tool !== 'whatsapp'} aria-label="WhatsApp Report">
             <SectionBoundary name="WhatsApp Report">
               <Suspense fallback={<div className="tool-loading">Loading WhatsApp Report…</div>}>
-                <WhatsAppReport theme={theme} onThemeChange={setTheme} onDataChange={onWhatsAppData} />
+                <WhatsAppReport theme={theme} onThemeChange={setTheme} onDataChange={onWhatsAppData} sharedFile={shared} onFileStatus={onWhatsAppStatus} />
               </Suspense>
             </SectionBoundary>
           </section>
@@ -137,4 +202,32 @@ export function UnifiedApp() {
       </div>
     </div>
   )
+}
+
+interface SharedFile { file: File; id: number; at: Date }
+interface FileStatus { name: string; ok: boolean; detail: string }
+type TabState = { kind: 'busy' | 'ok' | 'warn'; text: string }
+
+const LABELS: Record<ToolId, string> = Object.fromEntries(TOOLS.map((item) => [item.id, item.short])) as Record<ToolId, string>
+
+/** What one section did with the shared file: still reading, loaded it, or something to check. */
+function tabState(shared: SharedFile, value: FileStatus | undefined): TabState {
+  if (!value) return { kind: 'busy', text: 'Loading the BMC export…' }
+  if (!value.ok) return { kind: 'warn', text: value.detail || 'The BMC export could not be loaded here.' }
+  if (value.name !== shared.file.name) return { kind: 'warn', text: `This tab now uses ${value.name}, not ${shared.file.name}.` }
+  return { kind: 'ok', text: value.detail || `${value.name} loaded` }
+}
+
+function summary(shared: SharedFile | null, status: Partial<Record<ToolId, FileStatus>>): string {
+  if (!shared) return 'Once for all three tabs'
+  const states = TOOLS.map((item) => ({ id: item.id, ...tabState(shared, status[item.id]) }))
+  const warn = states.find((item) => item.kind === 'warn')
+  if (warn) return `Check ${LABELS[warn.id]}: ${warn.text}`
+  if (states.some((item) => item.kind === 'busy')) return 'Loading into all three tabs…'
+  return `Loaded in all three tabs · ${shared.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+}
+
+function TabBadge({ state }: { state: TabState }) {
+  const mark = state.kind === 'ok' ? '✓' : state.kind === 'warn' ? '!' : '…'
+  return <span className={`tool-tab-badge tool-tab-badge-${state.kind}`} title={state.text} aria-label={state.text}>{mark}</span>
 }

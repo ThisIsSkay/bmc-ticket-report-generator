@@ -2,6 +2,33 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## One BMC export for all three tabs — 2026-12-15 (Claude)
+
+Owner asked for UX item 1 (upload once). Built in the shell, without rebuilding the
+Email and Survey pages (so their outputs and goldens are untouched):
+- Tool bar: **Load BMC export** button (choose or drop). `UnifiedApp.tsx` keeps the
+  file in memory, mounts every section and hands the file to each section's OWN
+  import: WhatsApp through the `sharedFile` prop (`openFile`, same as its upload),
+  Email and Survey through `window.bmcLoadTicketFile(file)` in their frames
+  (`importFile`). Each frame copies the File into its own realm first: a parent-realm
+  ArrayBuffer is not recognised by SheetJS (the Survey misread the workbook).
+- Frames post `{type:'bmc-ready'}` once their hook exists (load events alone raced
+  with module start-up) and `{type:'bmc-ticket-file', name, ok, detail}` after each
+  ticket import (Email from `importRows`/the import error; Survey by observing
+  `#ticketInfo`). WhatsApp reports through `onFileStatus`. Messages are accepted only
+  from this origin and from the app's own frames.
+- Tabs show ✓ / ! / … badges (tooltip says why); the button's second line says
+  "Loaded in all three tabs · time" or "Check <tab>: …". A tab that loads a different
+  file through its own upload shows !. Phones: the button sits in the top row, tab
+  icons hide to fit the badges.
+- Checked: fictional BMC-shaped export (same headers, data on sheet 4, real dates) at
+  1366/1180/390 px, light and dark; drop onto the button; the owner's real export
+  locally (counts only): 6,951 rows in each tab in 3.8 s, no errors, no outside
+  requests. `verify-unified` check 12 (background load, replace, other-file flag,
+  unreadable file).
+- Not done (owner: KIV): sticky survey send bar, styled confirmation panel. Directory
+  stays a per-session upload (owner keeps it on SharePoint for the team).
+
 ## Owner answers on the open questions — 2026-12-15
 
 - **P0-2 date order: no change needed for the owner's exports.** Six real BMC
@@ -62,7 +89,7 @@ Work queue (in order):
      no outside requests (the old Google Fonts allowance is removed).
    - No new bugs found. Suggestion only (not a bug): the survey could detect a title
      row above the headers in an export by itself; today the user sets Header row 2.
-4. Needs the owner first: Phases 3–5 (React rebuild of Email and Survey, one shared upload), only if the owner wants it. Everything else is answered (see top).
+4. Done 2026-12-15: one BMC export for all three tabs (see top). KIV by the owner: sticky survey send bar, styled confirmation panel. Phase 3–4 React rebuild only if the owner asks.
 
 ## Survey: draft editor in a corner button — 2026-12-14 (Claude)
 
@@ -224,7 +251,7 @@ privacy, and record findings below.
 - [ ] **Bug check of the live `/app/`** — now Claude's (see "Claude takes over"; brief below)
 - [ ] Phase 3 — rebuild the Email screens natively in React (3a, 3b, 3c) — later, after the bug check
 - [ ] Phase 4 — rebuild the Survey screens natively in React — later
-- [ ] Phase 5 — one upload, one Clear all data, one settings backup — later (owner chose separate uploads first)
+- [~] Phase 5 — one upload **done 2026-12-15** (shell hands one BMC export to every section); one Clear all data and one settings backup — not started
 - [ ] Phase 6 — hardening and switch-over (retire old pages after sign-off; keep them until then)
 
 ## Phase 0 results
