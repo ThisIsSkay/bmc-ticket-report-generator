@@ -11,8 +11,9 @@ export function csvRows(text){
  const first=text.split(/\r?\n/).find(line=>line.trim())||'';
  const counts={',':0,';':0,'\t':0};let quote=false;
  for(let i=0;i<first.length;i++){const c=first[i];if(c==='"'){if(quote&&first[i+1]==='"')i++;else quote=!quote;}else if(!quote&&c in counts)counts[c]++;}
- const delimiter=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
- if(!counts[delimiter])throw Error('No comma, semicolon or tab columns detected.');
+ // No comma, semicolon or tab on the first line: a one-column file (e.g. a list of emails, 2026-12-15).
+ let delimiter=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+ if(!counts[delimiter])delimiter=null;
  const rows=[];let row=[],field='',quoted=false,closed=false;
  for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'){if(text[i+1]==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=c;continue;}
  if(c==='"'){if(field||closed)throw Error('Malformed CSV quotes.');quoted=true;}
@@ -21,9 +22,9 @@ export function csvRows(text){
  else {if(closed)throw Error('Unexpected text after a closing CSV quote.');field+=c;}}
  if(quoted)throw Error('Unclosed CSV quote.');row.push(field);if(row.some(v=>v.trim()))rows.push(row);return rows;
 }
-export function tableFromRows(rows,headerIndex=0){
+export function tableFromRows(rows,headerIndex=0,minColumns=2){
  const headers=(rows[headerIndex]||[]).map(x=>String(x??'').trim());while(headers.length&&!headers.at(-1))headers.pop();
- if(headers.length<2||headers.some(x=>!x)||new Set(headers.map(x=>x.toLowerCase())).size!==headers.length)throw Error('Choose a header row with at least two unique, nonblank column names.');
+ if(headers.length<minColumns||headers.some(x=>!x)||new Set(headers.map(x=>x.toLowerCase())).size!==headers.length)throw Error(minColumns<2?'Choose the header row (for example Email) with unique, nonblank column names.':'Choose a header row with at least two unique, nonblank column names.');
  const rowNumbers=[];const data=rows.slice(headerIndex+1).flatMap((row,i)=>{if(!row.some(x=>String(x??'').trim()))return [];rowNumbers.push(headerIndex+i+2);
  if(row.length>headers.length&&row.slice(headers.length).some(x=>String(x??'').trim()))throw Error(`Row ${headerIndex+i+2} has more values than the header.`);
  return [Object.fromEntries(headers.map((h,n)=>[h,String(row[n]??'').trim()]))];});

@@ -1,5 +1,19 @@
 # Customer Survey handoff
 
+## Email-only contact lists — 2026-12-15 (Claude)
+
+Owner: "the contact list, there is no name just the email only". With no name column
+mapped, `directory()` guesses each name with `nameFromEmail` (local part, `+tag`
+dropped, `.`/`_`/`-`/digits split words, capitalised) and marks the entry `guessed`.
+A guessed entry is never a Unique proposal: a strong match (tier ≤ 5) becomes Review
+required with the reason "name guessed from the email address, check before
+confirming"; weak ones stay Suggestion. So nothing is pre-selected or bulk-confirmed.
+The directory may have one column (`tableFromRows(..., 1)`; `csvRows` reads a file with
+no delimiter as one column; the BMC export still needs two). A bare list of addresses
+with no heading gets an `Email` heading. With a name column mapped, nothing changes.
+Tests: survey.checks (guessing, one-column CSV, statuses, ambiguity), verify-survey
+(headerless list maps to Email and says names are guessed).
+
 ## Directory with First / Middle / Last Name and E-mail — 2026-12-15 (Claude)
 
 Owner: "i want the customer contact list to be able to read this format too: First Name

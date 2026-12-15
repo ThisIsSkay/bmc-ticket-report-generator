@@ -2,6 +2,12 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Survey directory: emails only — 2026-12-15 (Claude)
+
+Owner: contact lists may have no names, only emails. Names are guessed from the address
+and every such match needs a manual check (never pre-selected). Details in
+prototype/customer-survey/HANDOFF.md.
+
 ## Survey directory: First / Middle / Last Name and E-mail — 2026-12-15 (Claude)
 
 Owner request; details in prototype/customer-survey/HANDOFF.md. Name-only matching is

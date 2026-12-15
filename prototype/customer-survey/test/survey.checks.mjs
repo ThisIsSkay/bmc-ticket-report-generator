@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {decodeCsv,csvRows,tableFromRows} from '../lib/import.mjs';
-import {directory,directoryName,matchRequester,matchBatch,requestsFromRows,keys} from '../lib/match.mjs';
+import {directory,directoryName,nameFromEmail,matchRequester,matchBatch,requestsFromRows,keys} from '../lib/match.mjs';
 const dir=rows=>directory(rows.map(([Name,Email,Company='',Department='',Aliases=''])=>({Name,Email,Company,Department,Aliases})),{name:'Name',email:'Email',company:'Company',department:'Department',alias:'Aliases'}).entries;
 const request=name=>({name,company:'',department:''});
 test('CSV handles BOM, Unicode, quoted multiline, escaped quotes and delimiters',()=>{
@@ -79,4 +79,26 @@ test('First / Middle / Last Name directories (owner, 2026-12-15): full name, ali
  assert.equal(matchRequester({name:'Lim Mei Example'},dd.entries).status,'Unique proposal');assert.equal(matchRequester({name:'Angie Lim'},dd.entries).status,'Unique proposal');
  // Two-column directories behave exactly as before.
  assert.deepEqual(directoryName({Name:'Alex Example'},{name:'Name'}),{name:'Alex Example',aliases:[]});
+});
+test('Email-only contact lists (owner, 2026-12-15): names guessed from the address, never proposed as unique',()=>{
+ assert.equal(nameFromEmail('john.tan@example.com'),'John Tan');
+ assert.equal(nameFromEmail('Mei_Example-LIM2+survey@example.com'),'Mei Example Lim');
+ assert.equal(nameFromEmail('jtan@example.com'),'Jtan');assert.equal(nameFromEmail('12345@example.com'),'');
+ // One column, no delimiter: still read, with a one-column header allowed for the directory.
+ const rows=csvRows('Email\r\njohn.tan@example.com\r\nmei.example.lim@example.com\r\nj.lee@example.com\r\n12345@example.com\r\n');
+ assert.deepEqual(rows.map(r=>r.length),[1,1,1,1,1]);
+ assert.throws(()=>tableFromRows(rows),/at least two/,'the BMC export still needs two columns');
+ const table=tableFromRows(rows,0,1);assert.deepEqual(table.headers,['Email']);
+ const d=directory(table.rows,{email:'Email'});
+ assert.deepEqual(d.entries.map(e=>[e.name,e.guessed,e.valid]),[['John Tan',true,true],['Mei Example Lim',true,true],['J Lee',true,true],['',true,false]]);
+ // A clear guessed match needs a check: Review required, with the reason saying why.
+ let m=matchRequester({name:'Tan John'},d.entries);assert.equal(m.status,'Review required');assert.match(m.candidates[0].reason,/name guessed from the email address/);
+ m=matchRequester({name:'Lim Mei Example'},d.entries);assert.equal(m.status,'Review required');
+ // Weak guesses stay suggestions; strangers stay no match.
+ assert.equal(matchRequester({name:'Jane Lee'},d.entries).status,'Suggestion');assert.equal(matchRequester({name:'Nobody Here'},d.entries).status,'No match');
+ // Two addresses that give the same name are ambiguous.
+ const two=directory([{E:'john.tan@example.com'},{E:'john.tan2@example.com'}],{email:'E'});
+ assert.equal(matchRequester({name:'John Tan'},two.entries).status,'Ambiguous');
+ // With a name column mapped, nothing is guessed (unchanged behaviour).
+ const named=directory([{N:'',E:'john.tan@example.com'}],{name:'N',email:'E'});assert.equal(named.entries[0].guessed,undefined);assert.equal(named.entries[0].valid,false);
 });

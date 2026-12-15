@@ -24,11 +24,19 @@ export function directoryName(row,map){
  const aliases=[...new Set([full,short].filter(n=>n&&exact(n)!==exact(name)))];
  return {name,aliases};
 }
+// Owner, 2026-12-15: a contact list can be emails only. The name is then guessed from the
+// address (john.tan@… → "John Tan"; separators . _ - and digits split words, +tags dropped).
+// Guessed names are marked: their matches are never proposed as unique (see matchRequester).
+export function nameFromEmail(email){
+ const local=String(email??'').split('@')[0].replace(/\+.*$/,'');
+ return local.split(/[._\-\s]+|\d+/).filter(part=>/\p{L}/u.test(part)).map(part=>part[0].toUpperCase()+part.slice(1).toLowerCase()).join(' ');
+}
 export function directory(rows,map){
  const entries=[],seen=new Set();let duplicates=0;
- for(const row of rows){const named=directoryName(row,map),name=named.name,email=normaliseEmail(row[map.email]),company=row[map.company]||'',department=row[map.department]||'',aliases=[...new Set([...(row[map.alias]||'').split(/[;|]/).map(x=>x.trim()).filter(Boolean),...named.aliases])];
+ const guess=!map.name&&!map.first&&!map.middle&&!map.last; // no name column mapped at all
+ for(const row of rows){const named=guess?{name:nameFromEmail(normaliseEmail(row[map.email])),aliases:[]}:directoryName(row,map),name=named.name,email=normaliseEmail(row[map.email]),company=row[map.company]||'',department=row[map.department]||'',aliases=[...new Set([...(row[map.alias]||'').split(/[;|]/).map(x=>x.trim()).filter(Boolean),...named.aliases])];
  const signature=JSON.stringify([exact(name),email.toLowerCase(),exact(company),exact(department),aliases]);if(seen.has(signature)){duplicates++;continue;}seen.add(signature);
- entries.push({id:entries.length,name,email,company,department,aliases,aliasKeys:aliases.map(keys),keys:keys(name),valid:/\p{L}/u.test(name)&&validEmail(email),warnings:[]});}
+ entries.push({id:entries.length,name,email,company,department,aliases,aliasKeys:aliases.map(keys),keys:keys(name),valid:/\p{L}/u.test(name)&&validEmail(email),warnings:[],...(guess?{guessed:true}:{})});}
  const byName=new Map(),byEmail=new Map();for(const e of entries){for(const [map,key] of [[byName,exact(e.name)],[byEmail,e.email.toLowerCase()]]){if(!map.has(key))map.set(key,[]);map.get(key).push(e);}}
  const sharedEmails=new Set([...byEmail].filter(([,records])=>new Set(records.map(e=>exact(e.name))).size>1).map(([email])=>email));
  for(const e of entries){if(!e.valid)e.warnings.push('Missing name or invalid single email address');if(byName.get(exact(e.name)).length>1)e.warnings.push('Multiple directory records share this name');if(sharedEmails.has(e.email.toLowerCase()))e.warnings.push('Email shared by different names');}
@@ -56,10 +64,10 @@ export function evidenceKey(value,kind){const normalized=keys(value).canonical;
 export const identityKey=r=>JSON.stringify([exact(r.name),exact(r.company),exact(r.department)]);
 export function matchRequester(request,entries){
  const name=keys(request.name);const candidates=[];
- for(const entry of entries){const result=tier(name,entry.keys,entry.aliasKeys||entry.aliases.map(keys));if(!result)continue;const contradictions=['company','department'].filter(k=>exact(request[k])&&exact(entry[k])&&evidenceKey(request[k],k)!==evidenceKey(entry[k],k));candidates.push({entry,tier:result[0],reason:result[1],contradictions});}
+ for(const entry of entries){const result=tier(name,entry.keys,entry.aliasKeys||entry.aliases.map(keys));if(!result)continue;const contradictions=['company','department'].filter(k=>exact(request[k])&&exact(entry[k])&&evidenceKey(request[k],k)!==evidenceKey(entry[k],k));candidates.push({entry,tier:result[0],reason:result[1]+(entry.guessed?'; name guessed from the email address, check before confirming':''),contradictions});}
  candidates.sort((a,b)=>a.tier-b.tier||a.entry.name.localeCompare(b.entry.name)||a.entry.id-b.entry.id);
  const strong=candidates.filter(c=>c.tier<=5),best=candidates[0];
- return {candidates,status:!name.exact?'Missing requester':!best?'No match':strong.length>1||candidates.filter(c=>c.tier===best.tier).length>1?'Ambiguous':!best.entry.valid||best.entry.warnings.length||best.contradictions.length?'Review required':best.tier<=5?(candidates.length>1?'Review required':'Unique proposal'):'Suggestion'};
+ return {candidates,status:!name.exact?'Missing requester':!best?'No match':strong.length>1||candidates.filter(c=>c.tier===best.tier).length>1?'Ambiguous':!best.entry.valid||best.entry.warnings.length||best.contradictions.length||(best.entry.guessed&&best.tier<=5)?'Review required':best.tier<=5?(candidates.length>1?'Review required':'Unique proposal'):'Suggestion'};
 }
 export function matchBatch(requests,entries){const cache=new Map();const results=requests.map(r=>{const key=identityKey(r);if(!cache.has(key))cache.set(key,matchRequester(r,entries));return {...r,...cache.get(key)};});const reverse=new Map();for(const r of results)for(const c of r.candidates.filter(c=>c.tier<=5)){if(!reverse.has(c.entry.id))reverse.set(c.entry.id,new Set());reverse.get(c.entry.id).add(JSON.stringify([exact(r.name),exact(r.company),exact(r.department)]));}for(const r of results)if(r.status==='Unique proposal'&&reverse.get(r.candidates[0].entry.id)?.size>1){r.status='Review required';r.reverseWarning='This directory record also matches another requester identity.';}return results;}
 export function requestsFromRows(rows,map,rowNumbers=[]){

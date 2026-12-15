@@ -47,6 +47,12 @@ try{
  await page.waitForFunction(()=>document.getElementById('directoryInfo').textContent.startsWith('contacts.txt · 1 rows'));
  assert.deepEqual(await page.locator('#directoryMap select').evaluateAll(items=>items.filter(item=>item.checkVisibility()).map(item=>[item.id,item.value])),[['directory-name',''],['directory-first','First Name'],['directory-middle','Middle Name'],['directory-last','Last Name'],['directory-email','E-mail']]);
  assert.match(await page.locator('#directorySettingsState').textContent(),/required columns found/);
+ // Emails only, no heading row (owner, 2026-12-15): read as an Email column, names guessed.
+ await page.locator('#directoryFile').setInputFiles({name:'emails.txt',mimeType:'text/plain',buffer:Buffer.from('zoe.example@example.com\r\nalex.example@example.com\r\n')});
+ await page.waitForFunction(()=>document.getElementById('directoryInfo').textContent.startsWith('emails.txt · 2 rows'));
+ assert.equal(await page.locator('#directory-email').inputValue(),'Email');assert.equal(await page.locator('#directory-name').inputValue(),'');
+ assert.match(await page.locator('#directorySettingsState').textContent(),/required columns found · no name column: names are guessed from the email addresses/);
+ assert.equal(await page.locator('#directoryMap label.name-part[hidden]').count(),3,'no First/Middle/Last choices for a one-column list');
  await page.locator('#directoryFile').setInputFiles({name:template.suggestedFilename(),mimeType:'text/csv',buffer:Buffer.from(filled)});
  await page.waitForFunction(name=>document.getElementById('directoryInfo').textContent.startsWith(name+' · '),template.suggestedFilename());
  await page.locator('#ticketSample').click();await page.locator('#directorySample').click();
