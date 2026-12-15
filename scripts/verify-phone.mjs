@@ -93,7 +93,7 @@ for (const [device, vp, theme] of [['iphone', { width: 390, height: 844 }, 'ligh
   await page.locator('.tool-tab').first().waitFor();
   check(await page.evaluate(() => document.documentElement.scrollWidth) === vp.width, `${device} whatsapp: page fits`);
   await audit(page.mainFrame(), vp, `${device} whatsapp upload`);
-  await page.locator('input[type="file"]').first().setInputFiles({ name: fx.fileName, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: fx.bytes });
+  await page.locator('.tool-pane-native input[type="file"]').setInputFiles({ name: fx.fileName, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: fx.bytes });
   await page.locator('.report-canvas').waitFor({ state: 'visible', timeout: 20000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);

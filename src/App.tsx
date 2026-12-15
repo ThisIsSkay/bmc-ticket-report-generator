@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { fileSignature } from './lib/fileSignature'
 import { BarChart3, ChevronDown, FileSearch, FileUp, Moon, Settings2, SlidersHorizontal, Sun, Table2, Users } from 'lucide-react'
 import { UploadScreen } from './screens/UploadScreen'
 import { ColumnMappingScreen } from './screens/ColumnMappingScreen'
@@ -71,7 +72,7 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   const [importCount, setImportCount] = useState(0)
   // CX-6 (2026-12-15): only the newest file chosen may load; a slower, older read is dropped.
   const importSeq = useRef(0)
-  // CX-5: size and modified time of the loaded file, so /app/ can tell two same-named exports apart.
+  // CX-5/CX-15: fingerprint of the loaded file, so /app/ can tell two same-named exports apart.
   const [fileSig, setFileSig] = useState('')
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>(() => loadColumnMapping())
   const [config, setConfig] = useState<AppConfig>(() => loadConfig())
@@ -137,11 +138,11 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
     const seq = ++importSeq.current
     setError('')
     try {
-      const next = await parseWorkbookFile(file)
+      const [next, sig] = await Promise.all([parseWorkbookFile(file), fileSignature(file)])
       if (seq !== importSeq.current) return
       const sheet = recommendWorksheet(next)
       importWorksheet(next, sheet, true)
-      setFileSig(`${file.size}:${file.lastModified}`)
+      setFileSig(sig)
     } catch (err) {
       if (seq !== importSeq.current) return
       setParsed(null)

@@ -170,7 +170,13 @@ try{
   await page.locator('#draftTo').fill('team@example.com; JAMIE@example.com');await page.locator('#draftDone').click();
   await page.locator('#openOutlook').click();assert.match(await page.locator('#draftStatus').textContent(),/To line has a customer address \(JAMIE@example\.com\)/,'CX-1');
   await page.locator('#draftClose').click();
-  await page.locator('#editDraft').click();await page.locator('#draftTo').fill('');
+  // CX-13: excluding Jamie does not make his address acceptable in To; the draft window warns too.
+  page.once('dialog',d=>d.accept());await page.locator('#reviewRows tr').nth(1).locator('[data-action=exclude]').click();
+  await page.locator('#openOutlook').click();assert.match(await page.locator('#draftStatus').textContent(),/To line has a customer address \(JAMIE@example\.com\)/,'CX-13');
+  assert.equal(await page.locator('#draftBadge').textContent(),'Check');
+  // The draft window opened by itself at the To field.
+  assert.ok(await page.locator('#draftDialog').evaluate(d=>d.open));assert.equal(await page.evaluate(()=>document.activeElement.id),'draftTo');
+  assert.match(await page.locator('#draftDialogStatus').textContent(),/customer address/);await page.locator('#draftTo').fill('');
   // CX-10: a message too long for a link is refused with the real reason.
   await page.locator('#draftMessage').fill('调查'.repeat(500)+' {link}');await page.locator('#draftDone').click();
   await page.locator('#openGmail').click();assert.match(await page.locator('#draftStatus').textContent(),/message is too long to open in Gmail/,'CX-10');

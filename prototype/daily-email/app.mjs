@@ -135,11 +135,14 @@ function importRows(headers,rows,filename,meta){state.file=filename;state.rows=r
 }
 // CX-6 (2026-12-15): only the newest file chosen may load; a slower, older read is dropped.
 let importSeq=0;
+// Fingerprint of the file's contents (CX-15); same rule as /app/ (src/lib/fileSignature.ts).
+async function contentSig(file){try{const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));return 'sha256:'+[...hash.slice(0,12)].map(b=>b.toString(16).padStart(2,'0')).join('');}catch{return `${file.size}:${file.lastModified}`;}}
 async function importFile(file){const seq=++importSeq;try{if(!file) return; const name=file.name;let book;
  if(/\.csv$/i.test(name)){const text=await file.text();if(seq!==importSeq)return;book=parseCsv(text);book.name='CSV';book.worksheets=[{name:'CSV',count:book.rows.length}];}
  else if(/\.xlsx$/i.test(name)){const buffer=await file.arrayBuffer();if(seq!==importSeq)return;book=parseXlsx(buffer);book=await book;if(seq!==importSeq)return;}
  else throw new Error('Choose an .xlsx or .csv file.');
- state.importError='';state.fileSig=`${file.size}:${file.lastModified}`;
+ const sig=await contentSig(file);if(seq!==importSeq)return;
+ state.importError='';state.fileSig=sig;
  importRows(book.headers,book.rows,name,`${book.rows.length.toLocaleString()} rows · worksheet: ${book.name}`);
  }catch(error){if(seq!==importSeq)return;
   // CX-4 (2026-12-15): a rejected file never silently hands over to the previous one. The last good
@@ -230,7 +233,8 @@ async function copyEmail({quiet=false}={}){try{if(!quiet&&!confirmScope())return
  if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined')await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);
  else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(plain);toast('Formatted clipboard unsupported: copied plain text.');return true;}else throw Error('Clipboard unavailable. Download HTML instead.');
  if(!quiet)toast('Formatted email copied.');return true;}catch(err){toast(err.message||'Copy failed. Use Download HTML.');return false;}}
-async function loadDemo(){const seq=++importSeq;const res=await fetch('./samples/fictional-tickets.csv');if(seq!==importSeq)return;state.importError='';state.fileSig='';if(!res.ok)throw Error('Demo file unavailable');const csv=parseCsv(await res.text());importRows(csv.headers,csv.rows,'fictional-tickets.csv','Fictional sample only · contains no customer data');}
+async function loadDemo(){const seq=++importSeq;const res=await fetch('./samples/fictional-tickets.csv');if(seq!==importSeq)return;if(!res.ok)throw Error('Demo file unavailable');const text=await res.text();if(seq!==importSeq)return; // CX-17: a newer file chosen meanwhile wins
+ state.importError='';state.fileSig='';const csv=parseCsv(text);importRows(csv.headers,csv.rows,'fictional-tickets.csv','Fictional sample only · contains no customer data');}
 function validateAddresses(value){const parts=String(value||'').split(/[;,\n]+/).map(v=>v.trim()).filter(Boolean);return parts.every(v=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v));}
 function typeSelection(){return $('allPendingTypes').checked?null:[...$('pendingTypes').selectedOptions].map(o=>o.value);}
 function statusSelection(){return $('allPendingStatuses').checked?null:[...$('pendingStatuses').selectedOptions].map(o=>o.value);}

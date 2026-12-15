@@ -127,3 +127,8 @@ test('Codex bug check (2026-12-15): To vs BCC, one address rule, over-long links
  assert.equal(g.tooLong,true);assert.equal(m.tooLong,true);
  assert.equal(gmailComposeUrl({bcc:['alex@example.com'],subject:'S',message:'short'}).tooLong,undefined);
 });
+test('CX-13: To may hold no customer of the loaded export, even one excluded from the survey',()=>{
+ const base={recipients:['alex@example.com'],subject:'S',message:'M {link}',link:LINK};
+ assert.match(draftProblem({...base,customers:['alex@example.com','jamie@example.com'],to:'Jamie@Example.com'}),/To line has a customer address \(Jamie@Example.com\)/);
+ assert.equal(draftProblem({...base,customers:['alex@example.com','jamie@example.com'],to:'team@example.com'}),'','a team mailbox is fine');
+});

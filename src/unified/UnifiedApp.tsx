@@ -5,6 +5,7 @@ import type { AppTheme } from '../lib/storage'
 import { frameHasPage, guardFileDrops, themeFrame } from './frameTheme'
 import { SectionBoundary } from './SectionBoundary'
 import { TOOLS, toolFromHash } from './tools'
+import { fileSignature } from '../lib/fileSignature'
 import type { ToolId } from './tools'
 
 // The live WhatsApp report app, unchanged, loaded only when its section opens.
@@ -51,8 +52,10 @@ export function UnifiedApp() {
   }, [])
   const chooseShared = (file: File | undefined) => {
     if (!file) return
-    const next = { file, id: Date.now(), at: new Date() }
+    const next: SharedFile = { file, id: Date.now(), at: new Date() }
     setShared(next)
+    // CX-15: the content fingerprint arrives a moment later; until then names are compared.
+    void fileSignature(file).then((sig) => setShared((current) => (current && current.id === next.id ? { ...current, sig } : current)))
     setStatus({})
     // Open every section now so each one reads the file in the background.
     setVisited(TOOLS.map((item) => item.id))
@@ -206,7 +209,7 @@ export function UnifiedApp() {
   )
 }
 
-interface SharedFile { file: File; id: number; at: Date }
+interface SharedFile { file: File; id: number; at: Date; sig?: string }
 interface FileStatus { name: string; ok: boolean; detail: string; sig?: string }
 type TabState = { kind: 'busy' | 'ok' | 'warn'; text: string }
 
@@ -217,8 +220,8 @@ function tabState(shared: SharedFile, value: FileStatus | undefined): TabState {
   if (!value) return { kind: 'busy', text: 'Loading the BMC export…' }
   if (!value.ok) return { kind: 'warn', text: value.detail || 'The BMC export could not be loaded here.' }
   if (value.name !== shared.file.name) return { kind: 'warn', text: `This tab now uses ${value.name}, not ${shared.file.name}.` }
-  // CX-5: two exports can share a name; size and modified time tell them apart.
-  if (value.sig !== undefined && value.sig !== `${shared.file.size}:${shared.file.lastModified}`) return { kind: 'warn', text: `This tab now uses a different file also named ${value.name}.` }
+  // CX-5/CX-15: two exports can share a name, size and date; the content fingerprint tells them apart.
+  if (value.sig !== undefined && shared.sig !== undefined && value.sig !== shared.sig) return { kind: 'warn', text: `This tab now uses a different file also named ${value.name}.` }
   return { kind: 'ok', text: value.detail || `${value.name} loaded` }
 }
 

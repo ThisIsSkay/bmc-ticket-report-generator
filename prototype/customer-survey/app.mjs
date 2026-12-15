@@ -21,8 +21,12 @@ const remember=()=>saveSettings(store,settings);
 function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'';}
 // The exact 'Reading ...' text each panel shows while a file is read (CX-11).
 const readingText={ticket:'',directory:''};
-// Size and modified time of each loaded file (CX-5): two exports can share a name.
+// Fingerprint of each loaded file's contents (CX-5/CX-15): two exports can share a name, size and date.
 const fileSig={ticket:'',directory:''};
+async function contentSig(buffer,file){
+ try{const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',buffer));return 'sha256:'+[...hash.slice(0,12)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+ catch{return `${file?.size}:${file?.lastModified}`;}
+}
 function invalidate(){generation++;if($('sendDialog')?.open)closeSend(); // CX-2: a pending Gmail/Outlook confirmation belongs to the old data
 if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);}
 function mapping(kind){return Object.fromEntries(Object.keys(fields[kind]).map(key=>[key,$(`${kind}-${key}`).value]));}
@@ -69,6 +73,7 @@ function load(kind,name,sheets,raw=null){
 async function importFile(kind,file){
  // Nothing is replaced until the new file has been read and accepted: a rejected file
  // keeps the current one, its column mapping, the review and every decision.
+ cancelPendingSend(); // CX-14: a new file is on its way; the pending Gmail/Outlook confirmation belongs to the old data
  const version=++versions[kind],info=$(kind+'Info'),previous=sources[kind]?.name;
  const still=()=>previous?' Still using '+previous+'.':'';
  const isCsv=/\.(csv|txt)$/i.test(file.name);
@@ -77,6 +82,8 @@ async function importFile(kind,file){
  try{
   if(file.size>20*1024*1024)throw Error('Maximum file size is 20 MiB.');
   buffer=await file.arrayBuffer();
+  if(version!==versions[kind])return;
+  const sig=await contentSig(buffer,file);
   if(version!==versions[kind])return;
   let sheets,raw=null;
   if(/\.xlsx$/i.test(file.name)||(kind==='directory'&&/\.xlxs$/i.test(file.name))){
@@ -91,14 +98,14 @@ async function importFile(kind,file){
    sheets={CSV:csvRows(decodeCsv(buffer,$(kind+'Encoding').value))};
   }else throw Error('Choose a CSV, TXT or Excel Workbook (.xlsx).');
   // Accepted: now replace the current file.
-  if(isCsv)rawSources[kind]={name:file.name,buffer};else delete rawSources[kind];
+  if(isCsv)rawSources[kind]={name:file.name,buffer,sig};else delete rawSources[kind];
   delete sources[kind];invalidate();
-  fileSig[kind]=`${file.size}:${file.lastModified}`;
+  fileSig[kind]=sig;
   load(kind,file.name,sheets,raw);
  }catch(e){
   if(version!==versions[kind])return;
   // A CSV that cannot be decoded can be retried with another CSV encoding.
-  if(isCsv&&buffer)rawSources[kind]={name:file.name,buffer};
+  if(isCsv&&buffer)rawSources[kind]={name:file.name,buffer,sig:await contentSig(buffer,file)};
   info.textContent=file.name+' — '+e.message+still();
   message(e.message+still(),true);
  }
@@ -109,8 +116,8 @@ async function importFile(kind,file){
 function reportTicketFile(){
  if(window.parent===window)return;
  const detail=$('ticketInfo').textContent;if(detail===readingText.ticket)return; // CX-11: not every name starting with "Reading " is our message
- const name=sources.ticket?.name||'';
- try{window.parent.postMessage({type:'bmc-ticket-file',name,sig:name?fileSig.ticket:'',ok:Boolean(name)&&/ · [\d,]+ rows/.test(detail)&&!$('ticketSettingsState').classList.contains('missing'),detail:$('ticketSettingsState').classList.contains('missing')?detail+$('ticketSettingsState').textContent.replace(/^ · /,' · '):detail,detail},location.origin);}catch{}
+ const name=sources.ticket?.name||'',missing=$('ticketSettingsState').classList.contains('missing'); // CX-18: one detail, with the reason
+ try{window.parent.postMessage({type:'bmc-ticket-file',name,sig:name?fileSig.ticket:'',ok:Boolean(name)&&/ · [\d,]+ rows/.test(detail)&&!missing,detail:missing?detail+$('ticketSettingsState').textContent:detail},location.origin);}catch{}
 }
 // A File from the parent window is copied into this page first: its ArrayBuffer would
 // otherwise belong to the parent, and the Excel reader does not recognise it.
@@ -138,10 +145,10 @@ for(const kind of ['ticket','directory']){
   event.target.value=''; // Allow picking the same file again after editing it.
   importFile(kind,file);
  });
- $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;versions[kind]++;let sheets;
+ $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;cancelPendingSend();versions[kind]++;let sheets;
   // Decode first; a failed retry keeps whatever is loaded now.
   try{sheets={CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))};}catch(e){const still=sources[kind]?.name?' Still using '+sources[kind].name+'.':'';$(kind+'Info').textContent=raw.name+' — '+e.message+still;message(e.message+still,true);return;}
-  delete sources[kind];invalidate();load(kind,raw.name,sheets);});
+  delete sources[kind];invalidate();fileSig[kind]=raw.sig||'';load(kind,raw.name,sheets);}); // CX-16: the retried file keeps its own fingerprint
  $(kind+'Sheet').addEventListener('change',()=>setTable(kind));$(kind+'Header').addEventListener('change',()=>setTable(kind));$(kind+'Map').addEventListener('change',()=>{invalidate();syncSettings(kind);if(kind==='ticket'){refreshScope(true);reportTicketFile();}message('Mapping changed. Run matching again; previous decisions were cleared.');});
 }
 $('ticketSample').onclick=()=>{versions.ticket++;delete rawSources.ticket;fileSig.ticket='';load('ticket','Fictional tickets',{Sample:[['Ticket ID','Customer Name','Customer Company','Department','Status','Resolved Date','Assigned Group'],['INC-EXAMPLE-1','Alex Example','Example Company','Support','Resolved','2026-11-10 09:30','NCC_EUC'],['SRV-EXAMPLE-2','Example, Jamie','Example Company','Finance','Resolved','2026-11-10 11:00','NCCS_EUC'],['INC-EXAMPLE-3','Chris Example','Example Company','','Resolved','2026-11-10 14:15','NCC_EUC'],['INC-EXAMPLE-4','Unknown Person','Example Company','','Resolved','2026-11-10 16:40','EXAMPLE_SYSTEM'],['INC-EXAMPLE-5','Alex Example','Example Company','Support','Closed','2026-11-10 10:00','NCC_EUC'],['INC-EXAMPLE-6','Jamie Example','Example Company','Finance','Resolved','2026-11-09 15:00','NCC_EUC'],['INC-EXAMPLE-7','Pat Example','Example Company','','Assigned','','EXAMPLE_NETWORK']]});};
@@ -232,7 +239,11 @@ function fillDraft(){for(const [id,key] of Object.entries(draftFields))$(id).val
 for(const [id,key] of Object.entries(draftFields))$(id).addEventListener('input',()=>{settings.draft[key]=$(id).value;remember();$('draftStatus').textContent='';renderDraftText();});
 // The draft text can be edited at any time from the corner button (owner request, 2026-12-14), before or after loading files.
 // A placeholder recipient lets draftProblem check only the text, link and To line here.
-const textProblem=()=>draftProblem({...settings.draft,recipients:['check@example.com']});
+const textProblem=()=>draftProblem({...settings.draft,recipients:['check@example.com'],customers:directoryEmails()});
+// CX-13: every customer of the loaded export (anyone the tickets matched, confirmed, excluded or
+// still open, plus manual picks) may not be in To. Other addresses, e.g. a team mailbox that
+// also sits in an M365 contact list, stay allowed.
+function directoryEmails(){const out=new Set();for(const r of results)for(const c of r.candidates)out.add(c.entry.email);for(const id of chosen.values())if(entries[id])out.add(entries[id].email);for(const d of decisions.values())if(entries[d.entryId])out.add(entries[d.entryId].email);return [...out];}
 function dialogNotice(text,error=true){$('draftDialogStatus').textContent=text;$('draftDialogStatus').className=error?'error':'hint';}
 function renderDraftText(){
  const problem=textProblem(),badge=$('draftBadge');
@@ -253,7 +264,7 @@ function closeDraft(){const dialog=$('draftDialog');if(typeof dialog.close==='fu
 $('draftDialog').addEventListener('close',()=>{if(draftOpener?.isConnected)draftOpener.focus();draftOpener=null;});
 $('editDraft').onclick=()=>openDraft();$('editDraftInline').onclick=()=>openDraft();
 $('draftDone').onclick=closeDraft;$('draftClose').onclick=closeDraft;
-function draftData(){const rows=results.filter(r=>decisions.get(r.id)?.status==='Confirmed');return {...settings.draft,rows,recipients:uniqueRecipients(rows.map(r=>entries[decisions.get(r.id).entryId].email))};}
+function draftData(){const rows=results.filter(r=>decisions.get(r.id)?.status==='Confirmed');return {...settings.draft,rows,recipients:uniqueRecipients(rows.map(r=>entries[decisions.get(r.id).entryId].email)),customers:directoryEmails()};}
 function renderDraftStatus(){const d=draftData(),repeated=d.rows.length-d.recipients.length;$('draftRecipients').textContent=`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} in BCC from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'}${repeated?` (${repeated} repeated address${repeated===1?'':'es'} counted once)`:''}.`;}
 function draftNotice(text,error=false){$('draftStatus').textContent=text;$('draftStatus').className=error?'error':'';message(text,error);}
 function downloadDraft(kind){
@@ -293,6 +304,8 @@ function openCompose(kind){
  $('sendConfirm').focus();
 }
 function closeSend(){const dialog=$('sendDialog');pendingCompose=null;if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');}
+// CX-14: close an open confirmation and void any pending one (safe before the page has finished starting).
+function cancelPendingSend(){if($('sendDialog')?.open){closeSend();draftNotice('A new file is loading, so the open Gmail/Outlook confirmation was cancelled. Check the recipients again when it has loaded.',true);}}
 function launchCompose(){
  if(!pendingCompose)return;const {kind,g,generation:openedFor}=pendingCompose;closeSend();
  // CX-2: files, mappings or decisions changed while the dialog was open: start again from the review.

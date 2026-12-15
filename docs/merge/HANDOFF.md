@@ -25,7 +25,22 @@ pass here against the goldens.
 | CX-12 | Low | Leave-page asked after an unreadable workbook | `bmcHasData` counts only files with a usable table. |
 
 Tests: `verify-unified` check 14 (CX-2/4/5/6/9/11/12, slow reads simulated), `verify-survey`
-(CX-1/3/8/10), unit tests (CX-1/7/8/10). Proven to fail on the old code (CX-9 and CX-6 with
+(CX-1/3/8/10), unit tests (CX-1/7/8/10).
+
+**Round 2 (Codex retest of `0c3fed7`):** CX-1…CX-12 confirmed fixed; 7 new findings, all fixed:
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| CX-13 | High | Survey: a customer address in To survived when that customer was excluded (and after reload) | To may hold no customer of the loaded export (every matched candidate, pick or decision), not only BCC recipients; checked live in the draft window. A team mailbox in an M365 contact list stays allowed. |
+| CX-14 | High | Survey: open confirmation survived a rejected or slow replacement | `cancelPendingSend()` when any replacement (or encoding retry) STARTS, success or not. |
+| CX-15 | Medium | Same name + size + date, different content showed ✓ | Content fingerprint (SHA-256, `src/lib/fileSignature.ts`; same code in the Email and Survey pages). |
+| CX-16 | Medium | Survey encoding retry showed "different file" | The retried bytes keep their fingerprint (`rawSources.sig`). |
+| CX-17 | Low | Slow demo download replaced a newer Email file | `loadDemo` re-checks after its last await. |
+| CX-18 | Low | Survey "!" did not name the missing column | Single `detail` with the reason. |
+| CX-19 | Low | Test picked two file inputs | Selectors scoped to `.tool-pane-native`. |
+
+Tests: `verify-unified` check 14 extended (CX-14/15/16/17/18), `verify-survey` (CX-13), unit test
+(CX-13); the round-1 code fails them (CX-14 and CX-13 first). Proven to fail on the old code (CX-9 and CX-6 with
 the old shell/Email code, CX-5 with the size check removed, CX-3 with the old Survey code).
 
 ## Email Reports: lists in the daily email — 2026-12-15 (Claude)

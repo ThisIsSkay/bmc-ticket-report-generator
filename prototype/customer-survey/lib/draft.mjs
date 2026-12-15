@@ -48,13 +48,14 @@ export function linkProblem(link) {
 }
 
 /** Why the draft cannot be made yet, or ''. */
-export function draftProblem({recipients = [], to = '', subject = '', link = '', message = ''} = {}) {
+export function draftProblem({recipients = [], customers = [], to = '', subject = '', link = '', message = ''} = {}) {
   if (!recipients.length) return 'Confirm at least one recipient first.';
   if (recipients.length > MAX_RECIPIENTS) return `${recipients.length} recipients is over ${MAX_RECIPIENTS}, the usual Outlook limit for one email. Tick fewer groups.`;
   const toLine = addressList(to);
   if (toLine.invalid.length) return 'The To line has an address that is not valid: ' + toLine.invalid.join(', ');
-  // CX-1: a customer in To would be visible to every other customer. Customers go in BCC only.
-  const inBcc = new Set(recipients.map((r) => String(r).toLowerCase()));
+  // CX-1/CX-13: a customer in To would be visible to every surveyed customer. Customers go in BCC
+  // only, so To may hold no BCC recipient and no address from the customer directory.
+  const inBcc = new Set([...recipients, ...customers].map((r) => String(r).toLowerCase()));
   const clash = toLine.valid.filter((x) => inBcc.has(x.toLowerCase()));
   if (clash.length) return `The To line has a customer address (${clash.join(', ')}). Customers go in BCC only: remove it from To.`;
   if (!String(subject).trim()) return 'Add a subject.';
