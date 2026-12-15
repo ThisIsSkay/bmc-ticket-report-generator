@@ -1,5 +1,15 @@
 # Customer Survey handoff
 
+## Open in Outlook (desktop app) and in-page send dialog — 2026-12-15 (Claude)
+
+Owner: the Classic Outlook .ps1 did not work. Added `mailtoComposeUrl` (lib/draft.mjs)
+and the primary **Open in Outlook (desktop app)** button: a new, unsent message in the
+default mail app, customers in Bcc only (`;`-joined), the To line, subject and the
+plain-text message (CRLF). Over `MAILTO_URL_LIMIT` (1900) Bcc is copied for pasting.
+Gmail and Outlook now confirm in `#sendDialog` (in-page) instead of `confirm()`, so the
+Open click is a fresh user action and the browser never blocks the tab or mail app.
+Downloads (.eml/.ps1) keep `confirm()`.
+
 ## Shared BMC export from /app/ — 2026-12-15 (Claude)
 
 `window.bmcLoadTicketFile(file)` lets the /app/ shell load the tool-bar file through

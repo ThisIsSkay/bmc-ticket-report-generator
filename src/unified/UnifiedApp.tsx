@@ -33,15 +33,19 @@ export function UnifiedApp() {
   const sharedRef = useRef<SharedFile | null>(null)
   sharedRef.current = shared
   const [status, setStatus] = useState<Partial<Record<ToolId, FileStatus>>>({})
-  const delivered = useRef<Partial<Record<ToolId, number>>>({})
+  // Which shared file each page in a frame has had, keyed by its document: a reloaded
+  // page is a new document and starts empty; the same page never gets the file twice.
+  const delivered = useRef(new WeakMap<Document, number>())
   const frameLoaded = useRef<Partial<Record<ToolId, boolean>>>({})
   const sharedInput = useRef<HTMLInputElement | null>(null)
   const deliver = useCallback((id: ToolId, file: SharedFile | null) => {
-    if (!file || delivered.current[id] === file.id || !frameLoaded.current[id]) return
+    if (!file || !frameLoaded.current[id]) return
     try {
-      const load = (frames.current[id]?.contentWindow as (Window & { bmcLoadTicketFile?: (f: File) => unknown }) | null | undefined)?.bmcLoadTicketFile
-      if (!load) return
-      delivered.current[id] = file.id
+      const frame = frames.current[id]
+      const doc = frame?.contentDocument
+      const load = (frame?.contentWindow as (Window & { bmcLoadTicketFile?: (f: File) => unknown }) | null | undefined)?.bmcLoadTicketFile
+      if (!doc || !load || delivered.current.get(doc) === file.id) return
+      delivered.current.set(doc, file.id)
       void load(file.file)
     } catch { /* frame not ready or not same-origin */ }
   }, [])
@@ -60,8 +64,7 @@ export function UnifiedApp() {
       const from = TOOLS.find((item) => item.frameSrc && frames.current[item.id]?.contentWindow === event.source)
       if (!from) return
       // A section's page announces it is ready: hand it the shared file if it has not had it.
-      // A new page in the frame starts empty, so it gets the file even if an earlier page had it.
-      if (event.data?.type === 'bmc-ready') { frameLoaded.current[from.id] = true; delete delivered.current[from.id]; deliver(from.id, sharedRef.current); return }
+      if (event.data?.type === 'bmc-ready') { frameLoaded.current[from.id] = true; deliver(from.id, sharedRef.current); return }
       if (event.data?.type !== 'bmc-ticket-file') return
       const { name, ok, detail } = event.data as FileStatus
       setStatus((state) => ({ ...state, [from.id]: { name: String(name || ''), ok: Boolean(ok), detail: String(detail || '') } }))
@@ -122,7 +125,6 @@ export function UnifiedApp() {
     setThemed((state) => ({ ...state, [id]: true }))
     frameLoaded.current[id] = true
     deliver(id, sharedRef.current) // no-op if its 'bmc-ready' already got the file
-
   }, [theme, deliver])
 
   return (

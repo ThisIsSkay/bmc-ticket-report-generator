@@ -5,7 +5,7 @@ import {buildWorkbook} from './lib/workbook.mjs';
 import {dayNumber} from './lib/ageing.mjs';
 import {detectColumns, mandatoryColumns, normalizeTickets, generateReport, availableFilterValues, lastActivityDate, parseCsv, updateReportWarnings} from './lib/report-core.mjs';
 import {parseXlsx} from './lib/xlsx-lite.mjs';
-import {renderEmail, renderEml, renderPlainText, renderPendingEmail, renderPendingPlainText, buildSubject} from './lib/mail.mjs';
+import {renderEmail, renderEml, renderPlainText, renderPendingEmail, renderPendingPlainText, buildSubject, mailtoUrl} from './lib/mail.mjs';
 import {normalizeSender, normalizeVariant, senderWarning} from './lib/email-themes.mjs';
 import {renderClassicOutlookScript} from './lib/classic-outlook.mjs';
 import {sanitizeSignatureHtml, plainToSignatureHtml, imageFileToDataUrl, signatureImageSize} from './lib/signature-html.mjs';
@@ -161,7 +161,7 @@ function contractScopeError(){
  return missing.length?'Selected contracts are missing from this export: '+contractLabel(missing)+'. Review the contracts before exporting.':'';
 }
 function filters(){return {reportDate:$('dateInput').value,groupFilter:$('groupFilter').value,contractFilter:contractLabel(state.contracts),excludeEvents:$('eventFilter').value==='exclude'};}
-function updateClientNotes(){const c=$('clientChoice').value;const messages={classic:'Classic Outlook: download the local PowerShell helper (.ps1), then right-click it and choose Run with PowerShell. It opens an unsent editable draft in your existing Outlook profile AND saves a native .msg file beside the helper. This avoids the broken .eml import path. Scripts may be blocked by your organisation\'s security policy; Copy formatted email is the fallback.',new:'New Outlook: .eml can be opened, but editable draft behaviour may vary. Use Copy formatted email if composing a fresh message.',gmail:'Gmail: use Copy formatted email to paste into a signed-in compose window. .eml is an archive-compatible output, not a Gmail draft.'};$('downloadClassic').hidden=c!=='classic';$('downloadEml').hidden=c==='classic';text('clientNote',messages[c]||'');}
+function updateClientNotes(){const c=$('clientChoice').value;const messages={classic:'Classic Outlook: Open in Outlook + paste report copies the formatted report and opens a new Outlook message with To, Cc, Bcc and the subject filled in; click in the message body and press Ctrl+V. No script needed. The PowerShell helper (.ps1) creates a complete draft but must be run with right-click → Run with PowerShell (double-clicking opens Notepad); if a window flashes and closes, your PC blocks scripts, so use Open in Outlook instead.',new:'New Outlook: Open in Outlook + paste report opens a new message with the recipients and subject (when New Outlook is your default email app); press Ctrl+V in the body. .eml can be opened, but editable draft behaviour may vary.',gmail:'Gmail: use Copy formatted email to paste into a signed-in compose window. .eml is an archive-compatible output, not a Gmail draft.'};$('downloadClassic').hidden=c!=='classic';$('downloadEml').hidden=c==='classic';$('openOutlook').hidden=c==='gmail';text('clientNote',messages[c]||'');}
 function emailSettings(){return {...state.settings,...(isMonthly()?{pendingIntro:state.settings.monthlyIntro||'Please find below the monthly pending ticket report as at {date}.',reportContent:'monthly'}:{}),signatureId:$('signatureChoice').value,signatures:state.settings.signatures.map(p=>({...p,html:sanitizeSignatureHtml(p.html??plainToSignatureHtml(p.content))}))};}
 function updateSenderWarning(){const message=senderWarning({...state.settings,signatureId:$('signatureChoice').value});$('senderWarning').hidden=!message;text('senderWarning',message);}
 const isPending=()=>['pending','monthly'].includes(state.settings.reportContent);
@@ -215,10 +215,10 @@ function refreshReport(){syncReportControls();scopeStatus();if(!state.tickets.le
  const html=makeEmail();$('emailFrame').srcdoc=html;fitPreview();updateSenderWarning();
  text('previewTo',state.settings.to||'(not configured)');text('previewCc',state.settings.cc||'—');text('previewSubject',buildSubject(deliverySettings().subject,deliveryDate()));text('previewScope',previewScopeText());updateClientNotes();
 }
-async function copyEmail(){try{if(!confirmScope())return;if(!state.report)throw Error('Load a report first.');const html=makeEmail();const plain=isPending()?renderPendingPlainText(state.pendingView,emailSettings()):renderPlainText(state.report,emailSettings(),filters());
+async function copyEmail({quiet=false}={}){try{if(!quiet&&!confirmScope())return false;if(!state.report)throw Error('Load a report first.');const html=makeEmail();const plain=isPending()?renderPendingPlainText(state.pendingView,emailSettings()):renderPlainText(state.report,emailSettings(),filters());
  if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined')await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);
- else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(plain);toast('Formatted clipboard unsupported: copied plain text.');return;}else throw Error('Clipboard unavailable. Download HTML instead.');
- toast('Formatted email copied.');}catch(err){toast(err.message||'Copy failed. Use Download HTML.');}}
+ else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(plain);toast('Formatted clipboard unsupported: copied plain text.');return true;}else throw Error('Clipboard unavailable. Download HTML instead.');
+ if(!quiet)toast('Formatted email copied.');return true;}catch(err){toast(err.message||'Copy failed. Use Download HTML.');return false;}}
 async function loadDemo(){const res=await fetch('./samples/fictional-tickets.csv');if(!res.ok)throw Error('Demo file unavailable');const csv=parseCsv(await res.text());importRows(csv.headers,csv.rows,'fictional-tickets.csv','Fictional sample only · contains no customer data');}
 function validateAddresses(value){const parts=String(value||'').split(/[;,\n]+/).map(v=>v.trim()).filter(Boolean);return parts.every(v=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v));}
 function typeSelection(){return $('allPendingTypes').checked?null:[...$('pendingTypes').selectedOptions].map(o=>o.value);}
@@ -317,6 +317,15 @@ function init(){
  $('downloadEml').addEventListener('click',()=>{if(!state.report||!confirmScope())return;const html=makeEmail(), eml=renderEml(html,deliverySettings(),deliveryDate());fileDownload(eml,`${exportBase()}.eml`,'message/rfc822');toast('EML downloaded; review before sending. For Classic Outlook use the dedicated draft helper instead.')});
  $('downloadHtml').addEventListener('click',()=>{if(!state.report||!confirmScope())return;fileDownload(makeEmail(),`${exportBase()}.html`,'text/html;charset=utf-8')});
  $('copyHtml').addEventListener('click',copyEmail);
+ // Outlook desktop without a script (owner, 2026-12-15): copy the formatted report, then open
+ // a new message with the recipients and subject; the user pastes the report with Ctrl+V.
+ $('openOutlook').addEventListener('click',async()=>{if(!state.report||!confirmScope())return;
+  // Start the copy (it needs this page focused), then open the mail app in the same click:
+  // waiting for the copy first could let the browser treat the launch as unrequested.
+  const copying=copyEmail({quiet:true});
+  const m=mailtoUrl(deliverySettings(),deliveryDate()),a=document.createElement('a');a.href=m.url;a.rel='noopener';document.body.append(a);a.click();a.remove();
+  if(!await copying){toast('A new Outlook message should be open, but the report could not be copied. Press Copy formatted email, then paste it into the message body.');return;}
+  toast((m.recipientsInUrl?'Report copied. A new Outlook message should be open with the recipients and subject: click in the body and press Ctrl+V.':'Report copied. The recipient list is too long for an Outlook link: a new message opens with the subject only; add the recipients from Email settings, then press Ctrl+V in the body.')+(isPending()?' Attach the Excel details (Download Excel details) if needed.':'')+' If nothing opened, Outlook is not your default email app: open a new message yourself and paste.');});
  if(!localStorage.getItem(CONFIG_KEY))setTimeout(showModal,250);
 }
 init();

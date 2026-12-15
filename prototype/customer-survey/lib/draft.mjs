@@ -172,3 +172,25 @@ export function gmailComposeUrl({to = '', bcc = [], subject = '', message = '', 
   if (withBcc.length <= GMAIL_URL_LIMIT) return {url: withBcc, bccInUrl: true, recipients};
   return {url: GMAIL_BASE + rest, bccInUrl: false, recipients};
 }
+
+/**
+ * Outlook desktop without a script (owner, 2026-12-15: the Classic Outlook .ps1 did
+ * not work on the owner's PC). A mailto: link opens a NEW, unsent message in the
+ * default mail app (Classic Outlook when it is the default): customers in Bcc, the
+ * optional To line, subject and the plain-text message. Nothing is sent.
+ * Outlook drops very long mailto links, so above MAILTO_URL_LIMIT the Bcc is left out
+ * and `bccInUrl` is false: the caller copies the Bcc list for pasting.
+ * Addresses are joined with ';', which Classic Outlook always accepts.
+ */
+export const MAILTO_URL_LIMIT = 1900;
+export function mailtoComposeUrl({to = '', bcc = [], subject = '', message = '', link = ''} = {}) {
+  const enc = encodeURIComponent;
+  const recipients = uniqueRecipients(bcc);
+  const toLine = addressList(to).valid;
+  const body = messageText(message, link).replace(/\n/g, '\r\n');
+  const tail = 'subject=' + enc(oneLine(subject)) + '&body=' + enc(body);
+  const base = 'mailto:' + toLine.map(enc).join(';') + '?';
+  const withBcc = base + (recipients.length ? 'bcc=' + recipients.map(enc).join(';') + '&' : '') + tail;
+  if (withBcc.length <= MAILTO_URL_LIMIT) return {url: withBcc, bccInUrl: true, recipients};
+  return {url: base + tail, bccInUrl: false, recipients};
+}

@@ -1,7 +1,7 @@
 // Survey draft: one unsent draft, confirmed recipients in BCC only, nothing sent;
 // remembered settings hold no customer data. Fictional data only.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {DEFAULT_DRAFT,MAX_RECIPIENTS,addressList,uniqueRecipients,draftProblem,messageText,messageHtml,renderSurveyEml,renderSurveyPs1,draftFilename,linkProblem,gmailComposeUrl,GMAIL_URL_LIMIT} from '../lib/draft.mjs';
+import {DEFAULT_DRAFT,MAX_RECIPIENTS,addressList,uniqueRecipients,draftProblem,messageText,messageHtml,renderSurveyEml,renderSurveyPs1,draftFilename,linkProblem,gmailComposeUrl,GMAIL_URL_LIMIT,mailtoComposeUrl,MAILTO_URL_LIMIT} from '../lib/draft.mjs';
 import {SETTINGS_KEY,normalizeSettings,loadSettings,saveSettings,forgetSettings} from '../lib/settings.mjs';
 
 const LINK='https://forms.example.com/r/survey?id=1&lang=en';
@@ -97,4 +97,17 @@ test('Gmail compose link: unsent, customers in Bcc only, long lists fall back to
  const many=Array.from({length:400},(_,i)=>`person.number${i}@example.com`);
  const long=gmailComposeUrl({bcc:many,subject:'S',message:'M {link}',link:LINK});
  assert.equal(long.bccInUrl,false);assert.equal(new URL(long.url).searchParams.get('bcc'),null);assert.ok(long.url.length<=GMAIL_URL_LIMIT);assert.equal(long.recipients.length,400);
+});
+test('Outlook desktop mailto: unsent new message, customers in Bcc only, long lists fall back to pasting',()=>{
+ const m=mailtoComposeUrl({to:'team@example.com; bad address',bcc:people,subject:'Survey & more\nCc: evil@example.com',message:'Hi,\n\nRate us: {link}\n\nThanks',link:LINK});
+ assert.match(m.url,/^mailto:team%40example\.com\?bcc=/);assert.equal(m.bccInUrl,true);
+ const q=new URLSearchParams(m.url.slice(m.url.indexOf('?')+1));
+ assert.equal(q.get('bcc'),'alex@example.com;Jamie@Example.com;chris.one@example.com');assert.equal(q.get('cc'),null);
+ assert.equal(q.get('subject'),'Survey & more Cc: evil@example.com','one-line subject; & and newline cannot add fields');
+ assert.equal(q.get('body'),'Hi,\r\n\r\nRate us: '+LINK+'\r\n\r\nThanks','{link} replaced; CRLF line breaks');
+ assert.doesNotMatch(m.url,/\+/,'spaces are %20');
+ assert.match(mailtoComposeUrl({bcc:people,subject:'S',message:'M'}).url,/^mailto:\?bcc=/,'empty To line: no To');
+ const many=Array.from({length:120},(_,i)=>`person.number${i}@example.com`);
+ const long=mailtoComposeUrl({bcc:many,subject:'S',message:'M {link}',link:LINK});
+ assert.equal(long.bccInUrl,false);assert.ok(!/bcc=/.test(long.url));assert.ok(long.url.length<=MAILTO_URL_LIMIT);assert.equal(long.recipients.length,120);
 });

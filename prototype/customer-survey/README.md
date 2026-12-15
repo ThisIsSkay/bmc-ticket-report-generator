@@ -49,7 +49,10 @@ To start from a blank file, choose **Download CSV template** (headers
    survey draft button; if something is missing when you download, the draft
    window opens at that field. Download the .eml (New Outlook / Outlook on the web: open
    it and it appears as a draft) or the Classic Outlook .ps1 (Run with PowerShell:
-   it saves the draft in Drafts and opens it), or **Open in Gmail** (a new, unsent
+   it saves the draft in Drafts and opens it; right-click → Run with PowerShell, and if
+   a window flashes and closes your PC blocks scripts), **Open in Outlook (desktop app)**
+   (no script: a new, unsent message in your default email app with the customers in
+   Bcc; over about 50 people the Bcc list is copied for pasting), or **Open in Gmail** (a new, unsent
    Gmail message in a new tab, for the Gmail account signed in to this browser; very
    long lists, over about 200 people, are copied for you to paste into Bcc). **Copy
    BCC addresses** copies the list for any other mail app. Confirmed addresses go in BCC only,

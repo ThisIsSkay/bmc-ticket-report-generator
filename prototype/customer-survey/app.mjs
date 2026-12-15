@@ -1,7 +1,7 @@
 import {decodeCsv,csvRows,tableFromRows} from './lib/import.mjs';
 import {directory,requestsFromRows,matchBatch,exact} from './lib/match.mjs';
 import {isEucGroup,prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabel} from './lib/scope.mjs';
-import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,gmailComposeUrl,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
+import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,gmailComposeUrl,mailtoComposeUrl,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
 import {loadSettings,saveSettings,forgetSettings} from './lib/settings.mjs';
 const $=id=>document.getElementById(id),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],email:['Email','Email Address','Mail']}};
@@ -234,19 +234,45 @@ $('downloadEml').onclick=()=>downloadDraft('eml');$('downloadPs1').onclick=()=>d
 // Gmail (owner, 2026-12-15): open a new, unsent Gmail message in this browser; the user presses Send.
 const bccText=(list)=>list.join(', ');
 function copyText(text){try{return navigator.clipboard?.writeText(text)??Promise.reject(Error('no clipboard'));}catch(error){return Promise.reject(error);}}
-$('openGmail').onclick=()=>{
- const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
- const g=gmailComposeUrl({...d,bcc:d.recipients});
- if(!confirm(['Open a new Gmail message in this browser?','',`Tickets resolved on ${scope.day} · Groups: ${activeGroups().map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'',g.bccInUrl?'The recipients, subject and message are passed to Gmail in the link.':'The list is too long for one Gmail link: the BCC addresses will be copied so you can paste them into Bcc.','Nothing is sent: check the message in Gmail, then press Send yourself.'].join('\n')))return;
- // Copy before opening the tab: the clipboard needs this page to have focus.
- const copying=g.bccInUrl?null:copyText(bccText(g.recipients));
- const tab=window.open(g.url,'_blank');
- if(!tab){draftNotice('The browser blocked the Gmail tab. Allow pop-ups for this site and try again.',true);return;}
- try{tab.opener=null;}catch{}
- if(g.bccInUrl){draftNotice(`Gmail opened in a new tab with ${g.recipients.length} recipient${g.recipients.length===1?'':'s'} in Bcc. Check the Bcc line, then press Send in Gmail.`);return;}
- copying.then(()=>draftNotice(`Gmail opened in a new tab. The ${g.recipients.length} BCC addresses are copied: in Gmail click Bcc, paste them, check, then press Send.`),
-  ()=>draftNotice('Gmail opened in a new tab, but the BCC addresses could not be copied. Come back here, press Copy BCC addresses, then paste them into Bcc in Gmail.',true));
+// Gmail (owner, 2026-12-15) and Outlook desktop via mailto (owner, 2026-12-15: the .ps1
+// did not work): both open a new, unsent message; the user checks it and presses Send.
+const COMPOSE={
+ gmail:{build:gmailComposeUrl,app:'Gmail',where:'a new tab',passed:'The recipients, subject and message are passed to Gmail in the link.'},
+ outlook:{build:mailtoComposeUrl,app:'your email app',where:'your email app (Classic Outlook if it is your default)',passed:'Your email app (Classic Outlook if it is your default) opens a new message.'},
 };
+// The summary is an in-page dialog, not confirm(): the click on its Open button is a fresh
+// user action, so the browser always lets it open the Gmail tab or the mail app. After a
+// native confirm() read for more than a few seconds, browsers may block both.
+let pendingCompose=null;
+function openCompose(kind){
+ const c=COMPOSE[kind],d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
+ const g=c.build({...d,bcc:d.recipients}),name=kind==='gmail'?'Gmail':'Outlook';
+ $('sendDialogTitle').textContent=kind==='gmail'?'Open a new Gmail message in this browser?':'Open a new message in Outlook?';
+ const row=(label,value)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;return [dt,dd];};
+ $('sendSummary').replaceChildren(...row('Resolved on',scope.day),...row('Groups',activeGroups().map(groupLabel).join(', ')),...row('BCC',`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} (from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'})`),...row('To',d.to.trim()||'(empty)'),...row('Subject',d.subject.trim()));
+ $('sendNote').textContent=[g.bccInUrl?c.passed:`The list is too long for one ${name} link: the BCC addresses will be copied so you can paste them into Bcc.`,`Nothing is sent: check the message in ${name}, then press Send yourself.`].join(' ');
+ $('sendConfirm').textContent=kind==='gmail'?'Open in Gmail':'Open in Outlook';
+ pendingCompose={kind,g};
+ const dialog=$('sendDialog');if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+ $('sendConfirm').focus();
+}
+function closeSend(){const dialog=$('sendDialog');pendingCompose=null;if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');}
+function launchCompose(){
+ if(!pendingCompose)return;const {kind,g}=pendingCompose;closeSend();
+ // Copy before opening: the clipboard needs this page to have focus.
+ const copying=g.bccInUrl?null:copyText(bccText(g.recipients));
+ if(kind==='gmail'){const tab=window.open(g.url,'_blank');if(!tab){draftNotice('The browser blocked the Gmail tab. Allow pop-ups for this site and try again.',true);return;}try{tab.opener=null;}catch{}}
+ else{const a=document.createElement('a');a.href=g.url;a.rel='noopener';document.body.append(a);a.click();a.remove();}
+ const opened=kind==='gmail'?'Gmail opened in a new tab':'A new Outlook message should now be open';
+ const fallback=kind==='gmail'?'':' If nothing opened, Outlook is not your default email app: use Copy BCC addresses and paste into a new Outlook message, or set Outlook as the default email app in Windows Settings.';
+ if(g.bccInUrl){draftNotice(`${opened} with ${g.recipients.length} recipient${g.recipients.length===1?'':'s'} in Bcc. Check the Bcc line, then press Send.${fallback}`);return;}
+ copying.then(()=>draftNotice(`${opened}. The ${g.recipients.length} BCC addresses are copied: click Bcc, paste them, check, then press Send.${fallback}`),
+  ()=>draftNotice(`${opened}, but the BCC addresses could not be copied. Come back here, press Copy BCC addresses, then paste them into Bcc.${fallback}`,true));
+}
+$('sendConfirm').onclick=launchCompose;$('sendCancel').onclick=closeSend;$('sendClose').onclick=closeSend;
+$('sendDialog').addEventListener('close',()=>{pendingCompose=null;});
+$('openGmail').onclick=()=>openCompose('gmail');
+$('openOutlook').onclick=()=>openCompose('outlook');
 $('copyBcc').onclick=()=>{
  const d=draftData();if(!d.recipients.length){draftNotice('Confirm at least one recipient first.',true);return;}
  copyText(bccText(d.recipients)).then(()=>draftNotice(`${d.recipients.length} BCC address${d.recipients.length===1?'':'es'} copied. Paste them into the Bcc line only, never To or Cc.`),()=>draftNotice('Could not copy. Your browser blocked the clipboard.',true));

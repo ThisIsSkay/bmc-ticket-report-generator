@@ -390,6 +390,52 @@ try {
     await uctx.close();
   }
   ok('one BMC export for all three tabs: loaded in the background, replaced by a new file, a tab with another file flagged, an unreadable file reported');
+
+  // ---------- 13. Email: Open in Outlook + paste report, no script (owner, 2026-12-15) ----------
+  {
+    const octx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    await octx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
+    await octx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await octx.addInitScript(() => {
+      if (window === window.top) localStorage.setItem('bmc-daily-email-report:settings:v1', JSON.stringify({ emailVariant: 'A', reportContent: 'daily', signatures: [], to: 'team@example.com', cc: 'lead@example.com', client: 'classic' }));
+      // Capture the mailto launch instead of opening a mail app.
+      window.__mailto = [];
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (this.href.startsWith('mailto:')) window.__mailto.push(this.href); else click.call(this); };
+    });
+    const op = await octx.newPage();
+    op.on('dialog', (d) => d.accept().catch(() => {}));
+    await op.goto(site + 'app/#/email');
+    const em = op.frameLocator('iframe[title="Email Reports"]');
+    await em.locator('#demoBtn').waitFor();
+    if (await em.locator('#modal').isVisible()) await em.locator('#modalClose').click();
+    await em.locator('#demoBtn').click();
+    await em.locator('#result').waitFor({ state: 'visible' });
+    assert.ok(await em.locator('#openOutlook').isVisible(), 'Open in Outlook shown for Classic Outlook');
+    assert.match(await em.locator('#clientNote').innerText(), /No script needed/);
+    await em.locator('#openOutlook').click();
+    const frame = op.frames().find((f) => f.url().includes('/daily-email/'));
+    await frame.waitForFunction(() => window.__mailto.length === 1);
+    const mailto = await frame.evaluate(() => window.__mailto[0]);
+    const q = new URLSearchParams(mailto.slice(mailto.indexOf('?') + 1));
+    assert.match(mailto, /^mailto:team%40example\.com\?/);
+    assert.equal(q.get('cc'), 'lead@example.com');
+    assert.equal(q.get('subject'), await em.locator('#previewSubject').textContent(), 'subject matches the preview');
+    await frame.waitForFunction(() => /press Ctrl\+V/.test(document.getElementById('toast').textContent));
+    const clip = await frame.evaluate(async () => { const items = await navigator.clipboard.read(); return Promise.all(items[0].types.map(async (t) => [t, await (await items[0].getType(t)).text()])); });
+    const html = Object.fromEntries(clip)['text/html'] || '';
+    assert.ok(html.length > 5000 && html.includes('width="800"'), 'the formatted report is on the clipboard');
+    // Same clipboard content as the existing "Copy formatted email" button.
+    await em.locator('#copyHtml').click();
+    await op.waitForTimeout(300);
+    const copied = await frame.evaluate(async () => { const items = await navigator.clipboard.read(); return (await items[0].getType('text/html')).text(); });
+    assert.equal(html, copied, 'identical to Copy formatted email');
+    // Gmail hides it (no Outlook involved).
+    await em.locator('#clientChoice').selectOption('gmail');
+    assert.ok(await em.locator('#openOutlook').isHidden());
+    await octx.close();
+  }
+  ok('Email: Open in Outlook + paste report copies the formatted report and opens a new message with To, Cc and the preview subject (no script)');
 } finally {
   await browser.close();
   server.close();

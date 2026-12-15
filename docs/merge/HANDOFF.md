@@ -2,6 +2,39 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Classic Outlook without a script; second bug hunt — 2026-12-15 (Claude)
+
+Owner: "the PS1 file for outlook classic doesnt work". Both generated scripts were
+reviewed line by line and are valid PowerShell (BOM, CRLF, here-string guard, no Send);
+running PowerShell here was not permitted, so no live run. Likely causes on the owner's
+PC: double-clicking a .ps1 opens Notepad; downloaded scripts blocked by execution policy
+/ Mark of the Web (the window flashes and closes before the script runs); or Outlook
+automation locked down. Workarounds that need no script:
+- **Survey: "Open in Outlook (desktop app)"** (now the primary button): a `mailto:` link
+  (`mailtoComposeUrl`, lib/draft.mjs) opens a new, unsent message in the default mail
+  app with customers in Bcc (`;`-joined), the To line, subject and plain-text message.
+  Over `MAILTO_URL_LIMIT` (1900 characters, Outlook drops longer links) Bcc is copied
+  for pasting, like Gmail.
+- **Email Reports: "Open in Outlook + paste report"** (Classic and New Outlook): copies
+  the formatted report (same clipboard content as Copy formatted email) and opens a new
+  message with To, Cc, Bcc and the preview subject (`mailtoUrl`, lib/mail.mjs); the user
+  presses Ctrl+V in the body. The copy starts before the launch in the same click.
+- The .ps1 stays; its hints now say right-click → Run with PowerShell and what a
+  flashing window means.
+- Bug found while doing this: Gmail/Outlook were opened after a native `confirm()`.
+  Browsers allow opening a tab or mail app for only a few seconds after a click, so a
+  user who read the box slowly could get a blocked Gmail tab, or (from the /app/ frame)
+  a mail app that silently never opens. The survey now confirms in an in-page dialog
+  (`#sendDialog`); its Open button is a fresh click. Headless Chromium never blocks
+  pop-ups, so this could not be reproduced here; it is a robustness fix.
+Second bug hunt, also fixed: the shared file could be delivered twice to a frame if its
+`bmc-ready` message arrived after the load event (now tracked per document); the
+survey's phone header squeezed "Survey draft / Link needed" onto two lines. Checked and
+fine: background-loaded WhatsApp dashboard fits on phones; each tab gets the file once;
+tool-bar contrast ≥ 4.5 in light and dark; the owner's real files end to end (counts
+only). Tests: verify-survey (in-page dialog, mailto), verify-unified check 13 (Email
+Open in Outlook), survey/email unit tests, phone audit of the send dialog.
+
 ## One BMC export for all three tabs — 2026-12-15 (Claude)
 
 Owner asked for UX item 1 (upload once). Built in the shell, without rebuilding the

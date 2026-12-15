@@ -116,7 +116,7 @@ html.bmc-embedded-survey .settings-state, html.bmc-embedded-survey #review td::b
 html.bmc-embedded-survey .settings-state.missing { color: var(--danger-ink); }
 html.bmc-embedded-survey .hint { color: var(--app-ink-soft); }
 html.bmc-embedded-survey .checks, html.bmc-embedded-survey #draft { border-color: var(--app-line); }
-html.bmc-embedded-survey #draftDialog { background: var(--app-surface); color: var(--app-ink); border-color: var(--app-line); }
+html.bmc-embedded-survey #draftDialog, html.bmc-embedded-survey #sendDialog { background: var(--app-surface); color: var(--app-ink); border-color: var(--app-line); }
 html.bmc-embedded-survey .badge.missing, html.bmc-embedded-survey .draft-summary .missing { color: var(--danger-ink); }
 html.bmc-embedded-survey .draft-summary .muted { color: var(--app-ink-soft); }
 html.bmc-embedded-survey .badge.ready { color: var(--app-ink-soft); }

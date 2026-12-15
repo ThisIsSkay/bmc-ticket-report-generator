@@ -35,6 +35,22 @@ export function recipients(text){return String(text||'').split(/[;,\n]+/).map(x=
 const stripNewlines=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 const rfcHeader = v => /^[\x20-\x7e]*$/.test(stripNewlines(v))?stripNewlines(v):`=?UTF-8?B?${utf8Base64(stripNewlines(v))}?=`;
 export function buildSubject(template,date){return String(template||'Daily BMC Ticket Report - {date}').replaceAll('{date}',date)};
+/**
+ * Outlook desktop without a script (owner, 2026-12-15: the Classic Outlook .ps1 did not
+ * work on the owner's PC). A mailto: link opens a NEW, unsent message in the default mail
+ * app with To, Cc, Bcc and the subject; the report itself is pasted from the clipboard
+ * (mailto cannot carry HTML). Addresses joined with ';', which Classic Outlook accepts.
+ * Outlook drops very long links: above MAILTO_URL_LIMIT the recipients are left out
+ * (`recipientsInUrl` false) and the caller says so.
+ */
+export const MAILTO_URL_LIMIT=1900;
+export function mailtoUrl(settings,reportDate){
+ const enc=encodeURIComponent,list=v=>recipients(v).map(enc).join(';');
+ const subject='subject='+enc(stripNewlines(buildSubject(settings.subject,reportDate)));
+ const cc=list(settings.cc),bcc=list(settings.bcc);
+ const full='mailto:'+list(settings.to)+'?'+(cc?'cc='+cc+'&':'')+(bcc?'bcc='+bcc+'&':'')+subject;
+ return full.length<=MAILTO_URL_LIMIT?{url:full,recipientsInUrl:true}:{url:'mailto:?'+subject,recipientsInUrl:false};
+}
 export function renderEml(html,settings,reportDate){
  const to=recipients(settings.to).join(', '),cc=recipients(settings.cc).join(', '),bcc=recipients(settings.bcc).join(', ');
  const subject=rfcHeader(buildSubject(settings.subject,reportDate));

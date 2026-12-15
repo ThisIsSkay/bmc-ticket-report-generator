@@ -100,14 +100,25 @@ try{
  const psDl=page.waitForEvent('download');await page.locator('#downloadPs1').click();const ps=readFileSync(await (await psDl).path(),'utf8');assert.match(ps,/\$mail\.BCC = 'alex@example.com; jamie@example.com'/);assert.doesNotMatch(ps,/\.Send\s*\(/i);
  // Gmail in this browser (2026-12-15): a new unsent compose tab, customers in Bcc only; Cancel opens nothing.
  await page.context().route('https://mail.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>Gmail stub</title>'}));
- answer='dismiss';const noTab=page.waitForEvent('popup',{timeout:1500}).catch(()=>null);await page.locator('#openGmail').click();assert.equal(await noTab,null,'Cancel opens no Gmail tab');
- assert.match(dialogs.at(-1),/^Open a new Gmail message in this browser\?[\s\S]*Recipients in BCC: 2 \(from 2 confirmed tickets\)[\s\S]*Nothing is sent/);
- answer='accept';const tabWait=page.waitForEvent('popup');await page.locator('#openGmail').click();const tab=await tabWait;await tab.waitForLoadState();
+ const noTab=page.waitForEvent('popup',{timeout:1500}).catch(()=>null);const nativeBefore=dialogs.length;await page.locator('#openGmail').click();
+ // The summary is an in-page dialog (a fresh click opens the tab), never a native confirm().
+ assert.ok(await page.locator('#sendDialog').evaluate(d=>d.open&&d.matches(':modal')));assert.equal(dialogs.length,nativeBefore,'no native confirm before opening');
+ assert.equal(await page.locator('#sendDialogTitle').textContent(),'Open a new Gmail message in this browser?');assert.match(await page.locator('#sendSummary').innerText(),/BCC\s*2 recipients \(from 2 confirmed tickets\)/);assert.match(await page.locator('#sendNote').textContent(),/Nothing is sent/);
+ await page.locator('#sendCancel').click();assert.equal(await noTab,null,'Cancel opens no Gmail tab');assert.ok(await page.locator('#sendDialog').evaluate(d=>!d.open));
+ const tabWait=page.waitForEvent('popup');await page.locator('#openGmail').click();await page.locator('#sendConfirm').click();const tab=await tabWait;await tab.waitForLoadState();
  const gm=new URL(tab.url());assert.equal(gm.origin+gm.pathname,'https://mail.google.com/mail/');assert.equal(gm.searchParams.get('view'),'cm');
  assert.equal(gm.searchParams.get('bcc'),'alex@example.com,jamie@example.com');assert.equal(gm.searchParams.get('to'),null);assert.equal(gm.searchParams.get('cc'),null);
  assert.equal(gm.searchParams.get('su'),'How did we do?');assert.match(gm.searchParams.get('body'),/https:\/\/forms\.example\.com\/r\/survey/);assert.doesNotMatch(gm.searchParams.get('body'),/\{link\}/);
  assert.equal(await tab.evaluate(()=>window.opener),null,'the Gmail tab cannot reach back into this page');await tab.close();
  assert.match(await page.locator('#draftStatus').textContent(),/^Gmail opened in a new tab with 2 recipients in Bcc/);
+ // Outlook desktop via mailto (2026-12-15): captured instead of launching a mail app.
+ await page.evaluate(()=>{window.__mailto=[];const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.href.startsWith('mailto:'))window.__mailto.push(this.href);else click.call(this);};});
+ await page.locator('#openOutlook').click();assert.equal(await page.locator('#sendConfirm').textContent(),'Open in Outlook');await page.keyboard.press('Escape');assert.deepEqual(await page.evaluate(()=>window.__mailto),[],'Escape opens nothing');
+ assert.equal(await page.locator('#sendDialogTitle').textContent(),'Open a new message in Outlook?');
+ await page.locator('#openOutlook').click();await page.locator('#sendConfirm').click();const mailto=(await page.evaluate(()=>window.__mailto))[0];
+ const mq=new URLSearchParams(mailto.slice(mailto.indexOf('?')+1));assert.match(mailto,/^mailto:\?/,'no To when the To line is empty');
+ assert.equal(mq.get('bcc'),'alex@example.com;jamie@example.com');assert.equal(mq.get('cc'),null);assert.equal(mq.get('subject'),'How did we do?');assert.match(mq.get('body'),/https:\/\/forms\.example\.com\/r\/survey/);
+ assert.match(await page.locator('#draftStatus').textContent(),/^A new Outlook message should now be open with 2 recipients in Bcc/);
  await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
  await page.locator('#copyBcc').click();await page.waitForFunction(()=>/copied/.test(document.getElementById('draftStatus').textContent));
  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'alex@example.com, jamie@example.com');
