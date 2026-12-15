@@ -4,7 +4,7 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 ## Survey directory: emails only — 2026-12-15 (Claude)
 
-Owner: contact lists may have no names, only emails. Names are guessed from the address
+Owner: contact-list rows (or whole lists) may have no name, only the email. Names are guessed from the address
 and every such match needs a manual check (never pre-selected). Details in
 prototype/customer-survey/HANDOFF.md.
 

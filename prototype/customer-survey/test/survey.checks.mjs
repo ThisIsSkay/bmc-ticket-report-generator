@@ -99,6 +99,18 @@ test('Email-only contact lists (owner, 2026-12-15): names guessed from the addre
  // Two addresses that give the same name are ambiguous.
  const two=directory([{E:'john.tan@example.com'},{E:'john.tan2@example.com'}],{email:'E'});
  assert.equal(matchRequester({name:'John Tan'},two.entries).status,'Ambiguous');
- // With a name column mapped, nothing is guessed (unchanged behaviour).
- const named=directory([{N:'',E:'john.tan@example.com'}],{name:'N',email:'E'});assert.equal(named.entries[0].guessed,undefined);assert.equal(named.entries[0].valid,false);
+ // A list with names where some rows have only the email (owner, 2026-12-15): only those rows are guessed.
+ const mixed=directory([
+  {F:'Example',M:'',L:'Kai Wen',E:'example.kaiwen@example.com'},
+  {F:'',M:'',L:'',E:'example.jiahui@example.com'},
+  {F:'Zhi Hao',M:'',L:'Example',E:'example.zhihao@example.com'},
+  {F:'',M:'',L:'',E:'lim.weiming@example.com'},
+ ],{first:'F',middle:'M',last:'L',email:'E'});
+ assert.deepEqual(mixed.entries.map(e=>[e.name,Boolean(e.guessed),e.valid]),[['Example Kai Wen',false,true],['Example Jiahui',true,true],['Zhi Hao Example',false,true],['Lim Weiming',true,true]]);
+ assert.equal(mixed.invalid,0);
+ assert.equal(matchRequester({name:'Kai Wen Example'},mixed.entries).status,'Unique proposal','named rows behave as before');
+ // The guessed row matches BMC names with the given name split, in either order, but needs a check.
+ for(const bmc of ['Example Jia Hui','Jia Hui Example','EXAMPLE JIAHUI']){const r=matchRequester({name:bmc},mixed.entries);assert.equal(r.status,'Review required',bmc);assert.equal(r.candidates[0].entry.email,'example.jiahui@example.com');}
+ for(const bmc of ['Lim Wei Ming','Wei Ming Lim']){const r=matchRequester({name:bmc},mixed.entries);assert.equal(r.status,'Review required',bmc);assert.equal(r.candidates[0].entry.email,'lim.weiming@example.com');}
+ assert.equal(matchRequester({name:'Someone Else'},mixed.entries).status,'No match');
 });

@@ -1,5 +1,14 @@
 # Customer Survey handoff
 
+## Rows with only an email — 2026-12-15 (Claude)
+
+Owner (screenshot of the real list, not stored): a normal First / Middle / Last / E-mail list
+where some rows have no name, only the email. `directory()` now guesses per row whenever
+the row gives no name (not only when no name column is mapped); such rows used to be
+invalid ("Missing name"). The guessed name gets its reversed order as an alias, so with
+the spacing-blind comparison `tan.weiming@` matches "Tan Wei Ming" and "Wei Ming
+Tan". Still never a Unique proposal. The validation summary counts guessed rows.
+
 ## Email-only contact lists — 2026-12-15 (Claude)
 
 Owner: "the contact list, there is no name just the email only". With no name column

@@ -24,17 +24,23 @@ export function directoryName(row,map){
  const aliases=[...new Set([full,short].filter(n=>n&&exact(n)!==exact(name)))];
  return {name,aliases};
 }
-// Owner, 2026-12-15: a contact list can be emails only. The name is then guessed from the
-// address (john.tan@… → "John Tan"; separators . _ - and digits split words, +tags dropped).
-// Guessed names are marked: their matches are never proposed as unique (see matchRequester).
+// Owner, 2026-12-15: some contact-list rows have no name, only the email (or the whole list
+// is emails). The name is then guessed from the address (john.tan@… → "John Tan"; separators
+// . _ - and digits split words, +tags dropped). Guessed names are marked: their matches are
+// never proposed as unique (see matchRequester). Addresses often join a given name into one
+// word (tan.weiming@), so the reversed order is added as an alias: with the spacing-blind
+// comparison, "Tan Wei Ming" and "Wei Ming Tan" both match.
 export function nameFromEmail(email){
  const local=String(email??'').split('@')[0].replace(/\+.*$/,'');
  return local.split(/[._\-\s]+|\d+/).filter(part=>/\p{L}/u.test(part)).map(part=>part[0].toUpperCase()+part.slice(1).toLowerCase()).join(' ');
 }
+function guessedName(email){
+ const name=nameFromEmail(email),words=name.split(' ').filter(Boolean);
+ return {name,aliases:words.length>1?[[...words].reverse().join(' ')]:[]};
+}
 export function directory(rows,map){
  const entries=[],seen=new Set();let duplicates=0;
- const guess=!map.name&&!map.first&&!map.middle&&!map.last; // no name column mapped at all
- for(const row of rows){const named=guess?{name:nameFromEmail(normaliseEmail(row[map.email])),aliases:[]}:directoryName(row,map),name=named.name,email=normaliseEmail(row[map.email]),company=row[map.company]||'',department=row[map.department]||'',aliases=[...new Set([...(row[map.alias]||'').split(/[;|]/).map(x=>x.trim()).filter(Boolean),...named.aliases])];
+ for(const row of rows){const given=directoryName(row,map),guess=!given.name,named=guess?guessedName(normaliseEmail(row[map.email])):given,name=named.name,email=normaliseEmail(row[map.email]),company=row[map.company]||'',department=row[map.department]||'',aliases=[...new Set([...(row[map.alias]||'').split(/[;|]/).map(x=>x.trim()).filter(Boolean),...named.aliases])];
  const signature=JSON.stringify([exact(name),email.toLowerCase(),exact(company),exact(department),aliases]);if(seen.has(signature)){duplicates++;continue;}seen.add(signature);
  entries.push({id:entries.length,name,email,company,department,aliases,aliasKeys:aliases.map(keys),keys:keys(name),valid:/\p{L}/u.test(name)&&validEmail(email),warnings:[],...(guess?{guessed:true}:{})});}
  const byName=new Map(),byEmail=new Map();for(const e of entries){for(const [map,key] of [[byName,exact(e.name)],[byEmail,e.email.toLowerCase()]]){if(!map.has(key))map.set(key,[]);map.get(key).push(e);}}
