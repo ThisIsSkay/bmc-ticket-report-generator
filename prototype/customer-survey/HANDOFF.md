@@ -1,5 +1,22 @@
 # Customer Survey handoff
 
+## Select by default; company after the name; guessed names proposed — 2026-12-15 (Claude)
+
+Owner (screenshots of a real review, not stored): "names like this the tools should try to
+match and select for me by default". Changes:
+- `personPart` (lib/match.mjs): "Name - Company", "Name – Company", "Name | Company" and
+  "Name (Company)" add "Name" as an alias (tier 4), so the person still matches.
+- Guessed names (from the email) are no longer downgraded: a clear match is a Unique
+  proposal (evidence still says "name guessed from the email address").
+- `defaultPick` (app.mjs): any row whose top candidate is the only candidate, or the only
+  strong one (tier ≤ 5), arrives selected (not confirmed); Ambiguous rows and invalid
+  records stay empty. Confirm all still covers Unique proposals only.
+- Not changed: a surname-only overlap (e.g. a BMC name with the legal name vs a
+  directory English name) stays No match; the directory needs that BMC name (Name or
+  First/Last columns) to match it.
+Tests: survey.checks (personPart, guessed now Unique proposal), verify-survey-phone
+(single-candidate suggestion arrives selected; Confirm all still 2).
+
 ## Rows with only an email — 2026-12-15 (Claude)
 
 Owner (screenshot of the real list, not stored): a normal First / Middle / Last / E-mail list

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {decodeCsv,csvRows,tableFromRows} from '../lib/import.mjs';
-import {directory,directoryName,nameFromEmail,matchRequester,matchBatch,requestsFromRows,keys} from '../lib/match.mjs';
+import {directory,directoryName,nameFromEmail,personPart,matchRequester,matchBatch,requestsFromRows,keys} from '../lib/match.mjs';
 const dir=rows=>directory(rows.map(([Name,Email,Company='',Department='',Aliases=''])=>({Name,Email,Company,Department,Aliases})),{name:'Name',email:'Email',company:'Company',department:'Department',alias:'Aliases'}).entries;
 const request=name=>({name,company:'',department:''});
 test('CSV handles BOM, Unicode, quoted multiline, escaped quotes and delimiters',()=>{
@@ -91,9 +91,9 @@ test('Email-only contact lists (owner, 2026-12-15): names guessed from the addre
  const table=tableFromRows(rows,0,1);assert.deepEqual(table.headers,['Email']);
  const d=directory(table.rows,{email:'Email'});
  assert.deepEqual(d.entries.map(e=>[e.name,e.guessed,e.valid]),[['John Tan',true,true],['Mei Example Lim',true,true],['J Lee',true,true],['',true,false]]);
- // A clear guessed match needs a check: Review required, with the reason saying why.
- let m=matchRequester({name:'Tan John'},d.entries);assert.equal(m.status,'Review required');assert.match(m.candidates[0].reason,/name guessed from the email address/);
- m=matchRequester({name:'Lim Mei Example'},d.entries);assert.equal(m.status,'Review required');
+ // A clear guessed match is proposed (owner: select by default); the reason says the name was guessed.
+ let m=matchRequester({name:'Tan John'},d.entries);assert.equal(m.status,'Unique proposal');assert.match(m.candidates[0].reason,/name guessed from the email address/);
+ m=matchRequester({name:'Lim Mei Example'},d.entries);assert.equal(m.status,'Unique proposal');
  // Weak guesses stay suggestions; strangers stay no match.
  assert.equal(matchRequester({name:'Jane Lee'},d.entries).status,'Suggestion');assert.equal(matchRequester({name:'Nobody Here'},d.entries).status,'No match');
  // Two addresses that give the same name are ambiguous.
@@ -110,7 +110,18 @@ test('Email-only contact lists (owner, 2026-12-15): names guessed from the addre
  assert.equal(mixed.invalid,0);
  assert.equal(matchRequester({name:'Kai Wen Example'},mixed.entries).status,'Unique proposal','named rows behave as before');
  // The guessed row matches BMC names with the given name split, in either order, but needs a check.
- for(const bmc of ['Example Jia Hui','Jia Hui Example','EXAMPLE JIAHUI']){const r=matchRequester({name:bmc},mixed.entries);assert.equal(r.status,'Review required',bmc);assert.equal(r.candidates[0].entry.email,'example.jiahui@example.com');}
- for(const bmc of ['Lim Wei Ming','Wei Ming Lim']){const r=matchRequester({name:bmc},mixed.entries);assert.equal(r.status,'Review required',bmc);assert.equal(r.candidates[0].entry.email,'lim.weiming@example.com');}
+ for(const bmc of ['Example Jia Hui','Jia Hui Example','EXAMPLE JIAHUI']){const r=matchRequester({name:bmc},mixed.entries);assert.equal(r.status,'Unique proposal',bmc);assert.equal(r.candidates[0].entry.email,'example.jiahui@example.com');}
+ for(const bmc of ['Lim Wei Ming','Wei Ming Lim']){const r=matchRequester({name:bmc},mixed.entries);assert.equal(r.status,'Unique proposal',bmc);assert.equal(r.candidates[0].entry.email,'lim.weiming@example.com');}
  assert.equal(matchRequester({name:'Someone Else'},mixed.entries).status,'No match');
+});
+test('A company after the name in the directory (owner, 2026-12-15): the person part still matches',()=>{
+ assert.equal(personPart('Budi Example - Example Productions'),'Budi Example');
+ assert.equal(personPart('Budi Example – Example Productions'),'Budi Example');
+ assert.equal(personPart('Budi Example | Example Productions'),'Budi Example');
+ assert.equal(personPart('Budi Example (Example Productions)'),'Budi Example');
+ assert.equal(personPart('Mary-Ann Example'),'','a hyphen inside a name is not a separator');
+ assert.equal(personPart('Budi Example'),'');assert.equal(personPart('- Example Productions'),'');
+ const d=directory([{N:'Budi Example - Example Productions',E:'budi@example.com'},{N:'Alex Example',E:'alex@example.com'}],{name:'N',email:'E'});
+ assert.deepEqual(d.entries[0].aliases,['Budi Example']);assert.equal(d.entries[0].name,'Budi Example - Example Productions','the display name is kept');
+ for(const bmc of ['Example Budi','Budi Example','BUDI EXAMPLE']){const m=matchRequester({name:bmc},d.entries);assert.equal(m.status,'Unique proposal',bmc);assert.equal(m.candidates[0].entry.email,'budi@example.com');}
 });

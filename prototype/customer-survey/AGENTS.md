@@ -10,7 +10,9 @@ send, never put customers in To or Cc, no cooldown or other eligibility rules
 without a new owner instruction. Matching uses the name only. A 'Unique proposal'
 arrives with its person pre-selected but not confirmed; it is confirmed per row or
 with the owner-approved 'Confirm all unique proposals' button (asks first, skips
-duplicate ticket IDs). Every other row needs an explicit per-row decision.
+duplicate ticket IDs). Owner, 2026-12-15: any row with one clear candidate (the only
+candidate, or the only strong one) also arrives selected; it still needs its own Confirm.
+Ambiguous rows stay empty. Every non-unique row needs an explicit per-row decision.
 Use fictional fixtures only. Never commit customer exports, directory data or
 stakeholder names. Render source fields as text or HTML-escaped strings.
 Keep source data and decisions in tab memory; do not add tracking or external APIs.

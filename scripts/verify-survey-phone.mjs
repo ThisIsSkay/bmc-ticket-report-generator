@@ -88,7 +88,8 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  const confirm=async(i,pick)=>{const row=S.locator('#reviewRows tr').nth(i);await row.locator('[data-choice]').selectOption(pick);await row.locator('[data-action=confirm]').tap();};
  const rows=await S.locator('#reviewRows tr').count();check(rows===5,`${name}: 5 review cards (${rows})`);
  const chosen=await S.locator('#reviewRows [data-choice]').evaluateAll(sel=>sel.map(s=>s.value!==''));
- check(JSON.stringify(chosen)==='[true,true,false,false,false]',`${name}: only the 2 unique proposals arrive pre-selected (${JSON.stringify(chosen)})`);
+ // 2026-12-15 (owner: select by default): the 2 unique proposals and the single-candidate suggestion; not the ambiguous row or no match.
+ check(JSON.stringify(chosen)==='[true,true,false,true,false]',`${name}: rows with one clear candidate arrive selected (${JSON.stringify(chosen)})`);
  check(/\(2\)$/.test(await S.locator('#confirmUnique').innerText()),`${name}: Confirm all shows 2 (${await S.locator('#confirmUnique').innerText()})`);
  await S.locator('#confirmUnique').tap();
  check(/2 confirmed/.test(await S.locator('#counts').innerText())&&await S.locator('#confirmUnique').isDisabled(),`${name}: Confirm all confirmed the 2 unique proposals only`);
