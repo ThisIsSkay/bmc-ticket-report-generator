@@ -2,6 +2,11 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Survey directory: First / Middle / Last Name and E-mail — 2026-12-15 (Claude)
+
+Owner request; details in prototype/customer-survey/HANDOFF.md. Name-only matching is
+unchanged; the name can now come from name-part columns (Outlook contacts style).
+
 ## Classic Outlook without a script; second bug hunt — 2026-12-15 (Claude)
 
 Owner: "the PS1 file for outlook classic doesnt work". Both generated scripts were

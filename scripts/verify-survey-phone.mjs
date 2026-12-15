@@ -74,7 +74,7 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  fc=p.waitForEvent('filechooser');await S.locator('#chooseDirectory').tap();(await fc).setFiles({name:'directory.csv',mimeType:'text/csv',buffer:Buffer.from(DIR)});
  await p.waitForTimeout(300);
  check(/directory\.csv · 6 rows/.test(await S.locator('#directoryInfo').innerText()),`${name}: two-column directory loaded (${await S.locator('#directoryInfo').innerText()})`);
- check(!(await F.evaluate(()=>document.getElementById('directorySettings').open))&&(await F.evaluate(()=>document.querySelectorAll('#directoryMap select').length))===2,`${name}: directory has just Name and Email column choices, folded`);
+ check(!(await F.evaluate(()=>document.getElementById('directorySettings').open))&&(await F.evaluate(()=>[...document.querySelectorAll('#directoryMap select')].filter(s=>!s.closest('[hidden]')).length))===2,`${name}: directory has just Name and Email column choices, folded`);
  await audit('files loaded');
  if(OUT)await p.screenshot({path:`${OUT}/pf-${name}-1-files.png`});
  await S.locator('[data-group="NCC_EUC"]').tap();await S.locator('[data-group="NCCS_EUC"]').tap();

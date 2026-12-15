@@ -11,9 +11,22 @@ export function validEmail(email){
  const parts=email.split('@');if(parts.length!==2)return false;const [local,domain]=parts;
  return !!local&&local.length<=64&&!local.startsWith('.')&&!local.endsWith('.')&&!local.includes('..')&&/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+$/.test(local)&&domain.includes('.')&&domain.split('.').every(label=>/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label));
 }
+// Owner, 2026-12-15: a directory can give the name as First / Middle / Last Name columns
+// (e.g. an Outlook contacts export) instead of, or as well as, one Name column.
+// The full name is "First Middle Last". "First Last" (without the middle name) and, when a
+// Name column is also mapped, the joined parts become aliases, so a BMC requester written
+// either way still matches. Matching stays name-only.
+const joinName=(...parts)=>parts.map(p=>String(p??'').trim()).filter(Boolean).join(' ');
+export function directoryName(row,map){
+ const first=row[map.first],middle=row[map.middle],last=row[map.last];
+ const full=joinName(first,middle,last),short=joinName(first,last),own=String(row[map.name]??'').trim();
+ const name=own||full;
+ const aliases=[...new Set([full,short].filter(n=>n&&exact(n)!==exact(name)))];
+ return {name,aliases};
+}
 export function directory(rows,map){
  const entries=[],seen=new Set();let duplicates=0;
- for(const row of rows){const name=row[map.name]||'',email=normaliseEmail(row[map.email]),company=row[map.company]||'',department=row[map.department]||'',aliases=(row[map.alias]||'').split(/[;|]/).map(x=>x.trim()).filter(Boolean);
+ for(const row of rows){const named=directoryName(row,map),name=named.name,email=normaliseEmail(row[map.email]),company=row[map.company]||'',department=row[map.department]||'',aliases=[...new Set([...(row[map.alias]||'').split(/[;|]/).map(x=>x.trim()).filter(Boolean),...named.aliases])];
  const signature=JSON.stringify([exact(name),email.toLowerCase(),exact(company),exact(department),aliases]);if(seen.has(signature)){duplicates++;continue;}seen.add(signature);
  entries.push({id:entries.length,name,email,company,department,aliases,aliasKeys:aliases.map(keys),keys:keys(name),valid:/\p{L}/u.test(name)&&validEmail(email),warnings:[]});}
  const byName=new Map(),byEmail=new Map();for(const e of entries){for(const [map,key] of [[byName,exact(e.name)],[byEmail,e.email.toLowerCase()]]){if(!map.has(key))map.set(key,[]);map.get(key).push(e);}}

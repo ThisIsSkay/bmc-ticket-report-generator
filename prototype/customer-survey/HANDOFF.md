@@ -1,5 +1,18 @@
 # Customer Survey handoff
 
+## Directory with First / Middle / Last Name and E-mail — 2026-12-15 (Claude)
+
+Owner: "i want the customer contact list to be able to read this format too: First Name
+Middle Name Last Name E-mail". `fields.directory` gains `first`, `middle`, `last` and more
+email headings (`E-mail`, `E-mail Address`, `Email 1`, …). `directoryName` (lib/match.mjs)
+builds the name: the Name column if mapped and filled, else "First Middle Last"; "First
+Last" and (with a Name column) the joined parts become aliases (tier 4, still a unique
+proposal). The First / Middle / Last choices only show when the file has them or has no
+Name column, so a two-column file still offers just Name and Email. XLSX title rows are
+skipped when name parts + email headings are found. Matching stays name-only.
+Tests: survey.checks (parts, middle-name alias, surname first, Name + parts), verify-survey
+(tab-separated parts file maps itself; two-column file shows two choices).
+
 ## Open in Outlook (desktop app) and in-page send dialog — 2026-12-15 (Claude)
 
 Owner: the Classic Outlook .ps1 did not work. Added `mailtoComposeUrl` (lib/draft.mjs)

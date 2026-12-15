@@ -37,8 +37,18 @@ try{
  await page.locator('#directoryFile').setInputFiles({name:template.suggestedFilename(),mimeType:'text/csv',buffer:Buffer.from(filled)});
  // The previous directory stays until the new file is accepted, so wait for the new name.
  await page.waitForFunction(name=>document.getElementById('directoryInfo').textContent.startsWith(name+' · '),template.suggestedFilename());
- assert.deepEqual(await page.locator('#directoryMap select').evaluateAll(items=>items.map(item=>item.value)),['Name','Email']);
+ // Only Name and Email are offered for a two-column file; First / Middle / Last stay hidden.
+ assert.deepEqual(await page.locator('#directoryMap select').evaluateAll(items=>items.filter(item=>item.checkVisibility()).map(item=>item.value)),['Name','Email']);
+ assert.equal(await page.locator('#directoryMap label.name-part[hidden]').count(),3);
  assert.match(await page.locator('#directoryInfo').textContent(),/1 rows/);
+ // First / Middle / Last Name and E-mail columns (owner, 2026-12-15), tab-separated as copied from Excel.
+ const parts='First Name\tMiddle Name\tLast Name\tE-mail\nZoë\tAnn\tExample\tzoe.parts@example.com\n';
+ await page.locator('#directoryFile').setInputFiles({name:'contacts.txt',mimeType:'text/plain',buffer:Buffer.from(parts)});
+ await page.waitForFunction(()=>document.getElementById('directoryInfo').textContent.startsWith('contacts.txt · 1 rows'));
+ assert.deepEqual(await page.locator('#directoryMap select').evaluateAll(items=>items.filter(item=>item.checkVisibility()).map(item=>[item.id,item.value])),[['directory-name',''],['directory-first','First Name'],['directory-middle','Middle Name'],['directory-last','Last Name'],['directory-email','E-mail']]);
+ assert.match(await page.locator('#directorySettingsState').textContent(),/required columns found/);
+ await page.locator('#directoryFile').setInputFiles({name:template.suggestedFilename(),mimeType:'text/csv',buffer:Buffer.from(filled)});
+ await page.waitForFunction(name=>document.getElementById('directoryInfo').textContent.startsWith(name+' · '),template.suggestedFilename());
  await page.locator('#ticketSample').click();await page.locator('#directorySample').click();
  assert.equal(await page.locator('[data-group]:checked').count(),0);
  assert.equal(await page.locator('[data-group]').count(),2);

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {decodeCsv,csvRows,tableFromRows} from '../lib/import.mjs';
-import {directory,matchRequester,matchBatch,requestsFromRows,keys} from '../lib/match.mjs';
+import {directory,directoryName,matchRequester,matchBatch,requestsFromRows,keys} from '../lib/match.mjs';
 const dir=rows=>directory(rows.map(([Name,Email,Company='',Department='',Aliases=''])=>({Name,Email,Company,Department,Aliases})),{name:'Name',email:'Email',company:'Company',department:'Department',alias:'Aliases'}).entries;
 const request=name=>({name,company:'',department:''});
 test('CSV handles BOM, Unicode, quoted multiline, escaped quotes and delimiters',()=>{
@@ -59,4 +59,24 @@ test('V8/V9 mailbox formats and case-insensitive duplicate ticket IDs',()=>{
 test('V2 repeated requesters reuse matching work while preserving separate rows',()=>{
  const entries=dir([['Alex Example','a@example.com']]);let reads=0;const key=entries[0].keys;Object.defineProperty(entries[0],'keys',{get(){reads++;return key;}});
  const requests=Array.from({length:12000},(_,i)=>({...request('Alex Example'),id:i}));const matched=matchBatch(requests,entries);assert.equal(matched.length,12000);assert.equal(reads,1);assert.notEqual(matched[0],matched[1]);
+});
+test('First / Middle / Last Name directories (owner, 2026-12-15): full name, aliases, matching',()=>{
+ const text='First Name\tMiddle Name\tLast Name\tE-mail\nMei Example\t\tLim\tmei.example@example.com\nJohn\tWei\tTan\tjohn.tan@example.com\nPriya\t\t\tpriya@example.com\n\t\tOnly-Last\tlast@example.com\n';
+ const rows=csvRows(text),table=tableFromRows(rows);assert.deepEqual(table.headers,['First Name','Middle Name','Last Name','E-mail']);
+ const map={first:'First Name',middle:'Middle Name',last:'Last Name',email:'E-mail'};
+ assert.deepEqual(directoryName(table.rows[0],map),{name:'Mei Example Lim',aliases:[]});
+ assert.deepEqual(directoryName(table.rows[1],map),{name:'John Wei Tan',aliases:['John Tan']},'without the middle name as an alias');
+ const d=directory(table.rows,map);assert.equal(d.invalid,0);assert.deepEqual(d.entries.map(e=>e.name),['Mei Example Lim','John Wei Tan','Priya','Only-Last']);
+ // BMC writes the surname first: still a unique proposal (same name tokens).
+ let m=matchRequester({name:'Lim Mei Example'},d.entries);assert.equal(m.status,'Unique proposal');assert.equal(m.candidates[0].entry.email,'mei.example@example.com');
+ // BMC leaves out the middle name: the alias makes it a unique proposal.
+ m=matchRequester({name:'John Tan'},d.entries);assert.equal(m.status,'Unique proposal');assert.equal(m.candidates[0].entry.email,'john.tan@example.com');
+ m=matchRequester({name:'Tan Wei John'},d.entries);assert.equal(m.status,'Unique proposal');
+ // A Name column wins as the display name; the joined parts become an alias.
+ const both=directoryName({Name:'Angie Lim',F:'Mei Example',L:'Lim'},{name:'Name',first:'F',last:'L'});
+ assert.deepEqual(both,{name:'Angie Lim',aliases:['Mei Example Lim']});
+ const dd=directory([{Name:'Angie Lim',F:'Mei Example',L:'Lim',E:'mei.example@example.com'}],{name:'Name',first:'F',last:'L',email:'E'});
+ assert.equal(matchRequester({name:'Lim Mei Example'},dd.entries).status,'Unique proposal');assert.equal(matchRequester({name:'Angie Lim'},dd.entries).status,'Unique proposal');
+ // Two-column directories behave exactly as before.
+ assert.deepEqual(directoryName({Name:'Alex Example'},{name:'Name'}),{name:'Alex Example',aliases:[]});
 });
