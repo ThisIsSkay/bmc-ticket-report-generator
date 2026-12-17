@@ -433,3 +433,9 @@ npm run dev        # http://localhost:5173/ (the app) and /legacy/whatsapp/ (old
 - How the project got here, from the first commit to today: [TIMELINE.md](TIMELINE.md)
 - Work in progress, decisions and the golden baseline: [docs/merge/](docs/merge/), starting with [HANDOFF.md](docs/merge/HANDOFF.md)
 - The screenshots in this README come from `scripts/guide/capture.mjs` with made-up data: see [README screenshots](docs/development.md#readme-screenshots).
+
+## License
+
+BMC Ticket Tools is open source under the [MIT License](LICENSE): anyone may use, copy, change and share it, including commercially, as long as the copyright notice and license text stay with it. It comes with no warranty.
+
+Third-party code keeps its own license. SheetJS 0.20.3 (the Excel reader, in `vendor/` and `prototype/*/vendor/`) is under the Apache License 2.0; its license file sits beside it. Packages installed from npm (React, html-to-image, the Figtree font and others) are under their own licenses, listed in `package-lock.json`.
