@@ -54,10 +54,10 @@ export function draftProblem({recipients = [], customers = [], to = '', subject 
   const toLine = addressList(to);
   if (toLine.invalid.length) return 'The To line has an address that is not valid: ' + toLine.invalid.join(', ');
   // CX-1/CX-13: a customer in To would be visible to every surveyed customer. Customers go in BCC
-  // only, so To may hold no BCC recipient and no address from the customer directory.
+  // only, so To may hold no BCC recipient and no address from the loaded customer contact list.
   const inBcc = new Set([...recipients, ...customers].map((r) => String(r).toLowerCase()));
   const clash = toLine.valid.filter((x) => inBcc.has(x.toLowerCase()));
-  if (clash.length) return `The To line has a customer address (${clash.join(', ')}). Customers go in BCC only: remove it from To.`;
+  if (clash.length) return `The To line has a customer address (${clash.join(', ')}). Customers go in BCC only: remove it from To, or leave To empty. Any address in the customer contact list counts as a customer.`;
   if (!String(subject).trim()) return 'Add a subject.';
   if (!String(message).trim()) return 'Add a message.';
   const problem = linkProblem(link);

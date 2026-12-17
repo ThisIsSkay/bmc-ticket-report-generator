@@ -23,12 +23,26 @@ function message(text,error=false){$('message').textContent=text;$('message').cl
 const readingText={ticket:'',directory:''};
 // Fingerprint of each loaded file's contents (CX-5/CX-15): two exports can share a name, size and date.
 const fileSig={ticket:'',directory:''};
+// CX-14 (round 3): the version of the file being read for each panel (0 when none). While a
+// replacement is read, the five delivery buttons are off: they would still use the old data.
+const reading={ticket:0,directory:0};
+const busyReading=()=>Object.keys(reading).some(kind=>reading[kind]&&reading[kind]===versions[kind]);
+const DELIVERY=['downloadEml','openOutlook','openGmail','downloadPs1','copyBcc'],BUSY_NOTE='A new file is loading. The send buttons come back when it has loaded; then check the recipients again.';
+let beforeBusy=null; // the step 5 note shown before the read started; it comes back afterwards
+function syncDelivery(){
+ const busy=busyReading(),status=$('draftStatus');for(const id of DELIVERY)if($(id))$(id).disabled=busy;if(!status)return;
+ if(busy){if(status.textContent!==BUSY_NOTE)beforeBusy={text:status.textContent,className:status.className};status.textContent=BUSY_NOTE;status.className='hint';}
+ else{if(status.textContent===BUSY_NOTE){status.textContent=beforeBusy?.text||'';status.className=beforeBusy?.className||'';}beforeBusy=null;}
+}
+const waitForFile=()=>{if(!busyReading())return false;draftNotice(BUSY_NOTE,true);return true;};
 async function contentSig(buffer,file){
  try{const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',buffer));return 'sha256:'+[...hash.slice(0,12)].map(b=>b.toString(16).padStart(2,'0')).join('');}
  catch{return `${file?.size}:${file?.lastModified}`;}
 }
 function invalidate(){generation++;if($('sendDialog')?.open)closeSend(); // CX-2: a pending Gmail/Outlook confirmation belongs to the old data
-if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);}
+if(activeWorker){activeWorker.terminate();activeWorker=null;cancelMatching?.();cancelMatching=null;}searches.clear();results=[];entries=[];decisions.clear();chosen.clear();page=0;for(const id of ['review','preview','validation'])$(id).hidden=true;$('reviewRows').replaceChildren();$('confirmed').replaceChildren();$('validationRows').replaceChildren();$('match').disabled=!['ticket','directory'].every(k=>sources[k]?.table);
+ $('draftStatus').textContent='';$('draftStatus').className=''; // a note about the old recipients no longer applies
+ syncDelivery();renderDraftText();} // CX-21: the draft badge follows the loaded contact list
 function mapping(kind){return Object.fromEntries(Object.keys(fields[kind]).map(key=>[key,$(`${kind}-${key}`).value]));}
 // File settings and column choices fold away on phones. They open when a required column
 // is missing or the file cannot be read, and always on wide screens.
@@ -77,13 +91,14 @@ async function importFile(kind,file){
  const version=++versions[kind],info=$(kind+'Info'),previous=sources[kind]?.name;
  const still=()=>previous?' Still using '+previous+'.':'';
  const isCsv=/\.(csv|txt)$/i.test(file.name);
- let buffer=null;
+ let buffer=null,sig='';
  info.textContent=readingText[kind]='Reading '+file.name+'…';
+ reading[kind]=version;syncDelivery();
  try{
   if(file.size>20*1024*1024)throw Error('Maximum file size is 20 MiB.');
   buffer=await file.arrayBuffer();
   if(version!==versions[kind])return;
-  const sig=await contentSig(buffer,file);
+  sig=await contentSig(buffer,file);
   if(version!==versions[kind])return;
   let sheets,raw=null;
   if(/\.xlsx$/i.test(file.name)||(kind==='directory'&&/\.xlxs$/i.test(file.name))){
@@ -105,9 +120,16 @@ async function importFile(kind,file){
  }catch(e){
   if(version!==versions[kind])return;
   // A CSV that cannot be decoded can be retried with another CSV encoding.
-  if(isCsv&&buffer)rawSources[kind]={name:file.name,buffer,sig:await contentSig(buffer,file)};
+  if(isCsv&&buffer){
+   const failedSig=sig||await contentSig(buffer,file);
+   if(version!==versions[kind])return; // CX-20: a newer file arrived meanwhile; it owns the retry data
+   rawSources[kind]={name:file.name,buffer,sig:failedSig};
+  }
   info.textContent=file.name+' — '+e.message+still();
   message(e.message+still(),true);
+ }finally{
+  if(reading[kind]===version)reading[kind]=0;
+  syncDelivery();
  }
 }
 // /app/ shared upload (owner, 2026-12-15): the shell loads one BMC export into every
@@ -145,7 +167,7 @@ for(const kind of ['ticket','directory']){
   event.target.value=''; // Allow picking the same file again after editing it.
   importFile(kind,file);
  });
- $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;cancelPendingSend();versions[kind]++;let sheets;
+ $(kind+'Encoding').addEventListener('change',()=>{const raw=rawSources[kind];if(!raw||/\.xlsx$/i.test(raw.name))return;cancelPendingSend();versions[kind]++;syncDelivery();let sheets;
   // Decode first; a failed retry keeps whatever is loaded now.
   try{sheets={CSV:csvRows(decodeCsv(raw.buffer,$(kind+'Encoding').value))};}catch(e){const still=sources[kind]?.name?' Still using '+sources[kind].name+'.':'';$(kind+'Info').textContent=raw.name+' — '+e.message+still;message(e.message+still,true);return;}
   delete sources[kind];invalidate();fileSig[kind]=raw.sig||'';load(kind,raw.name,sheets);}); // CX-16: the retried file keeps its own fingerprint
@@ -165,7 +187,7 @@ function render(){const filter=$('filter').value,visible=results.filter(r=>filte
  for(const tr of $('reviewRows').rows)showEvidence(tr);
  $('page').textContent=`Page ${page+1} of ${pages}`;$('previous').disabled=page===0;$('next').disabled=page+1>=pages;
  const confirmed=results.filter(r=>decisions.get(r.id)?.status==='Confirmed');$('preview').hidden=!confirmed.length;$('confirmed').innerHTML=confirmed.map(r=>{const e=entries[decisions.get(r.id).entryId];return `<p>${escape(r.ticket)} — ${escape(r.name)} → ${escape(e.name)} &lt;${escape(e.email)}&gt;</p>`;}).join('');
- renderDraftStatus();
+ renderDraftStatus();renderDraftText();
  const bulk=uniqueToConfirm();$('confirmUnique').disabled=!bulk.length;$('confirmUnique').textContent=`Confirm all unique proposals (${bulk.length})`;
 }
 function showEvidence(tr){const entry=entries[chosen.get(Number(tr.dataset.id))];tr.querySelector('[data-evidence]').textContent=entry?[entry.email,...entry.warnings].filter(Boolean).join(' · '):'No recipient selected.';}
@@ -240,10 +262,21 @@ for(const [id,key] of Object.entries(draftFields))$(id).addEventListener('input'
 // The draft text can be edited at any time from the corner button (owner request, 2026-12-14), before or after loading files.
 // A placeholder recipient lets draftProblem check only the text, link and To line here.
 const textProblem=()=>draftProblem({...settings.draft,recipients:['check@example.com'],customers:directoryEmails()});
-// CX-13: every customer of the loaded export (anyone the tickets matched, confirmed, excluded or
-// still open, plus manual picks) may not be in To. Other addresses, e.g. a team mailbox that
-// also sits in an M365 contact list, stay allowed.
-function directoryEmails(){const out=new Set();for(const r of results)for(const c of r.candidates)out.add(c.entry.email);for(const id of chosen.values())if(entries[id])out.add(entries[id].email);for(const d of decisions.values())if(entries[d.entryId])out.add(entries[d.entryId].email);return [...out];}
+// CX-13 (round 3): every address in the loaded customer contact list counts as a customer,
+// whatever the day, groups or matches, so a remembered To address cannot reach the next
+// survey once the scope changes. Addresses not in the list (a team mailbox) stay allowed.
+let contactCache={table:null,column:'',list:[]};
+function directoryEmails(){
+ const table=sources.directory?.table,column=table?$('directory-email')?.value||'':'';
+ if(!table||!column)return [];
+ if(contactCache.table!==table||contactCache.column!==column){
+  const out=new Set();
+  for(const row of table.rows)for(const address of String(row[column]??'').match(/[^\s<>;,"'()\[\]]+@[^\s<>;,"'()\[\]]+/g)||[])out.add(address.toLowerCase());
+  for(const e of entries)if(e.email)out.add(e.email.toLowerCase());
+  contactCache={table,column,list:[...out]};
+ }
+ return contactCache.list;
+}
 function dialogNotice(text,error=true){$('draftDialogStatus').textContent=text;$('draftDialogStatus').className=error?'error':'hint';}
 function renderDraftText(){
  const problem=textProblem(),badge=$('draftBadge');
@@ -268,6 +301,7 @@ function draftData(){const rows=results.filter(r=>decisions.get(r.id)?.status===
 function renderDraftStatus(){const d=draftData(),repeated=d.rows.length-d.recipients.length;$('draftRecipients').textContent=`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} in BCC from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'}${repeated?` (${repeated} repeated address${repeated===1?'':'es'} counted once)`:''}.`;}
 function draftNotice(text,error=false){$('draftStatus').textContent=text;$('draftStatus').className=error?'error':'';message(text,error);}
 function downloadDraft(kind){
+ if(waitForFile())return;
  const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
  const groups=activeGroups();
  if(!confirm(['Create an unsent survey draft?','',`Tickets resolved on ${scope.day} · Groups: ${groups.map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'','Customers will not see each other\'s addresses. Nothing is sent: check the draft in Outlook, then send it yourself.'].join('\n')))return;
@@ -291,6 +325,7 @@ const COMPOSE={
 // native confirm() read for more than a few seconds, browsers may block both.
 let pendingCompose=null;
 function openCompose(kind){
+ if(waitForFile())return;
  const c=COMPOSE[kind],d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
  const g=c.build({...d,bcc:d.recipients}),name=kind==='gmail'?'Gmail':'Outlook';
  if(g.tooLong){draftNotice(`The message is too long to open in ${name} from a link. Shorten the message, or use the .eml or .ps1 draft instead.`,true);return;}
@@ -308,6 +343,7 @@ function closeSend(){const dialog=$('sendDialog');pendingCompose=null;if(typeof 
 function cancelPendingSend(){if($('sendDialog')?.open){closeSend();draftNotice('A new file is loading, so the open Gmail/Outlook confirmation was cancelled. Check the recipients again when it has loaded.',true);}}
 function launchCompose(){
  if(!pendingCompose)return;const {kind,g,generation:openedFor}=pendingCompose;closeSend();
+ if(waitForFile())return;
  // CX-2: files, mappings or decisions changed while the dialog was open: start again from the review.
  if(openedFor!==generation){draftNotice('The tickets or recipients changed while this was open. Check the confirmed recipients, then open the draft again.',true);return;}
  // Copy before opening: the clipboard needs this page to have focus.
@@ -325,6 +361,7 @@ $('sendDialog').addEventListener('close',()=>{pendingCompose=null;});
 $('openGmail').onclick=()=>openCompose('gmail');
 $('openOutlook').onclick=()=>openCompose('outlook');
 $('copyBcc').onclick=()=>{
+ if(waitForFile())return;
  const d=draftData();if(!d.recipients.length){draftNotice('Confirm at least one recipient first.',true);return;}
  copyText(bccText(d.recipients)).then(()=>draftNotice(`${d.recipients.length} BCC address${d.recipients.length===1?'':'es'} copied. Paste them into the Bcc line only, never To or Cc.`),()=>draftNotice('Could not copy. Your browser blocked the clipboard.',true));
 };

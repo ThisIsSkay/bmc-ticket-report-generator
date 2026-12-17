@@ -43,6 +43,22 @@ Tests: `verify-unified` check 14 extended (CX-14/15/16/17/18), `verify-survey` (
 (CX-13); the round-1 code fails them (CX-14 and CX-13 first). Proven to fail on the old code (CX-9 and CX-6 with
 the old shell/Email code, CX-5 with the size check removed, CX-3 with the old Survey code).
 
+**Round 3 (Codex retest of `bbe53eb`, 2026-12-17):** CX-15…CX-19 confirmed fixed; CX-13 and
+CX-14 partly; 2 new findings. All four fixed:
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| CX-13 | High | Survey: a remembered To address that is a customer from another day, group or export reached the next draft (all four methods) | To may hold **no address from the loaded customer contact list** (every address in its Email column, display-name form and any case), whatever the day, groups or matches. Replaces the round-2 rule (customers of the current matches only). An address not in the list (e.g. a team mailbox) stays allowed; one that is in the list must come out of To (To can be empty). Real list: 22 of 907 rows look like shared mailboxes (count only). |
+| CX-14 | High | Survey: the old recipients could still be copied, opened or downloaded while a replacement file was being read | `reading[kind]` tracks the read in progress; `syncDelivery()` turns the five delivery buttons off with a note until it ends (accepted or rejected), and every delivery path (incl. the send dialog's Open) refuses while `busyReading()`. |
+| CX-20 | Medium | Survey: an older CSV failing while a newer one loaded took back the encoding-retry data (and its error) | The catch path reuses the fingerprint already computed and re-checks the version after any await before writing `rawSources`. |
+| CX-21 | Low | Survey draft badge stayed Ready with a customer in To | `renderDraftText()` runs from `invalidate()` and `render()`, so the badge follows the contact list and decisions. |
+
+Also: `invalidate()` clears the step 5 note (a note about the old recipients no longer applies).
+Tests: `verify-survey` (CX-13 across days and after reload, all four methods; CX-21; team
+mailbox allowed), `verify-unified` check 14 (CX-14 with a slow rejected and a slow accepted
+replacement, buttons forced on by hand; CX-20 with a slow fingerprint). Each fails on the
+`bbe53eb` code, and CX-13 and CX-20 each fail with only their own fix undone.
+
 ## Email Reports: lists in the daily email — 2026-12-15 (Claude)
 
 Owner: the daily email can now include, by choice, tickets closed/resolved on the day and

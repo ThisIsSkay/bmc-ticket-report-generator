@@ -13,6 +13,8 @@ with the owner-approved 'Confirm all unique proposals' button (asks first, skips
 duplicate ticket IDs). Owner, 2026-12-15: any row with one clear candidate (the only
 candidate, or the only strong one) also arrives selected; it still needs its own Confirm.
 Ambiguous rows stay empty. Every non-unique row needs an explicit per-row decision.
+The To line may hold no address from the loaded contact list; delivery stays off while a
+replacement file is read.
 Use fictional fixtures only. Never commit customer exports, directory data or
 stakeholder names. Render source fields as text or HTML-escaped strings.
 Keep source data and decisions in tab memory; do not add tracking or external APIs.

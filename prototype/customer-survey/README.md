@@ -43,7 +43,8 @@ To start from a blank file, choose **Download CSV template** (headers
    that row's previous confirmation. Input or mapping changes clear all decisions.
 7. Survey draft: set the subject, survey link and message (`{link}` is replaced
    by the link; without it the link goes at the end) and an optional To line such
-   as your team mailbox. Use the **Survey draft** button in the top corner at any
+   as your team mailbox. To can never hold an address from the loaded customer
+   contact list (customers go in BCC only); leave To empty if your mailbox is in it. Use the **Survey draft** button in the top corner at any
    time, even before loading files; its badge says Ready or Link needed, and the
    text is saved in this browser as you type. Step 5 shows a summary with an Edit
    survey draft button; if something is missing when you download, the draft
@@ -57,7 +58,8 @@ To start from a blank file, choose **Download CSV template** (headers
    long lists, over about 200 people, are copied for you to paste into Bcc). **Copy
    BCC addresses** copies the list for any other mail app. Confirmed addresses go in BCC only,
    each person once; at most 500 per draft. A confirmation shows the day, groups,
-   recipient count, To and subject first; Cancel gives no file. Check the BCC line
+   recipient count, To and subject first; Cancel gives no file. While a new file is
+   being read, the send and copy buttons are off until it has loaded. Check the BCC line
    before sending.
 A file that cannot be used (wrong type, locked or broken workbook, over 20 MiB,
    unreadable encoding) is rejected without touching what is loaded: the current

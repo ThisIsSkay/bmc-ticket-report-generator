@@ -362,7 +362,9 @@ try {
     const badges = () => up.locator('.tool-tab-badge').evaluateAll((list) => list.map((b) => b.textContent));
     const sv = up.frameLocator('iframe[title="Customer Survey"]');
     const em = up.frameLocator('iframe[title="Email Reports"]');
-    const choose = async (file) => { const fc = up.waitForEvent('filechooser'); await up.locator('.shared-file-button').click(); (await fc).setFiles(file); await settled(file.name); };
+    // setFiles is awaited: the tool bar marks every tab busy in the same event, so a re-chosen file
+    // with the same name cannot look settled on the old badges.
+    const choose = async (file) => { const fc = up.waitForEvent('filechooser'); await up.locator('.shared-file-button').click(); await (await fc).setFiles(file); await settled(file.name); };
     await choose(exportFile('Fictional_Export_A.xlsx', 24));
     assert.deepEqual(await badges(), ['✓', '✓', '✓'], 'all three tabs loaded the shared file');
     assert.match(await up.locator('.shared-file-status').innerText(), /^Loaded in all three tabs/);
@@ -453,6 +455,11 @@ try {
       window.__mailto = [];
       const click = HTMLAnchorElement.prototype.click;
       HTMLAnchorElement.prototype.click = function () { if (this.href.startsWith('mailto:')) window.__mailto.push(this.href); else click.call(this); };
+      // Codex round 3: Gmail tabs are captured (CX-14); a file containing "slowsig" takes 1.5 s to fingerprint (CX-20).
+      window.__opened = [];
+      window.open = function (url) { window.__opened.push(String(url)); return null; };
+      const digest = crypto.subtle.digest.bind(crypto.subtle);
+      crypto.subtle.digest = function (algorithm, data) { const p = digest(algorithm, data); const text = new TextDecoder('latin1').decode(new Uint8Array(data.buffer || data, data.byteOffset || 0, Math.min(data.byteLength, 4096))); return text.includes('slowsig') ? p.then((v) => new Promise((done) => setTimeout(() => done(v), 1500))) : p; };
       // CX-17: the fictional demo download can be made slow.
       const realFetch = window.fetch;
       window.fetch = function (url, ...rest) { const p = realFetch.call(this, url, ...rest); return window.__slowDemo && String(url).includes('fictional-tickets.csv') ? p.then((r) => new Promise((done) => setTimeout(() => done(r), 1500))) : p; };
@@ -467,7 +474,7 @@ try {
     await sv.locator('#ticketSample').waitFor();
     const badges = () => cp.locator('.tool-tab-badge').evaluateAll((list) => list.map((b) => b.textContent));
     const settle = (name) => cp.waitForFunction((n) => document.querySelector('.shared-file-name')?.textContent === n && document.querySelectorAll('.tool-tab-badge').length === 3 && !document.querySelector('.tool-tab-badge-busy'), name, { timeout: 30000 });
-    const pick = async (file) => { const fc = cp.waitForEvent('filechooser'); await cp.locator('.shared-file-button').click(); (await fc).setFiles(file); };
+    const pick = async (file) => { const fc = cp.waitForEvent('filechooser'); await cp.locator('.shared-file-button').click(); await (await fc).setFiles(file); };
     const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 
     // CX-9: an unrelated file is not "loaded" anywhere.
@@ -569,6 +576,60 @@ try {
     await settle('fresh.xlsx');
     await cp.waitForTimeout(2200);
     assert.match(await em.locator('#importInfo').innerText(), /fresh\.xlsx · 7 rows/, 'CX-17: Email keeps the newer file');
+
+    // CX-14 (round 3): while a replacement is read, the old recipients cannot be sent or copied.
+    await cp.locator('.tool-tab', { hasText: 'Customer Survey' }).click();
+    await sv.locator('#ticketSettings').evaluate((d) => { d.open = true; });
+    await sv.locator('#ticketEncoding').selectOption('auto'); // CX-16 above left it on Windows-1252
+    for (const g of await sv.locator('[data-group]').all()) if (!(await g.isChecked())) await g.check();
+    await sv.locator('#match').click();
+    await sv.locator('#review').waitFor();
+    await sv.locator('#confirmUnique:not([disabled])').click();
+    await sv.locator('#editDraft').click();
+    await sv.locator('#draftTo').fill('');
+    await sv.locator('#draftDone').click();
+    const delivery = ['downloadEml', 'openOutlook', 'openGmail', 'downloadPs1', 'copyBcc'];
+    const disabled = () => sv.locator('#draft .actions button').evaluateAll((list, ids) => ids.map((id) => list.find((b) => b.id === id).disabled), delivery);
+    assert.deepEqual(await disabled(), [false, false, false, false, false]);
+    const surveyFrame = cp.frames().find((f) => f.url().includes('/customer-survey/'));
+    let downloads = 0;
+    const onDownload = () => downloads++;
+    cp.on('download', onDownload);
+    for (const [name, text, accepted] of [
+      ['slow-rejected.csv', Buffer.from('Ticket ID,Customer Name\nINC-1,Jamie Exampl\xe9\n', 'latin1'), false],
+      ['slow-replacement.csv', Buffer.from('Ticket ID,Customer Name,Status,Resolved Date,Assigned Group\nINC-R-1,Jamie Example,Resolved,2026-12-01 10:00,NCC_EUC\n'), true],
+    ]) {
+      await sv.locator('#ticketFile').setInputFiles({ name, mimeType: 'text/csv', buffer: text });
+      await sv.locator('#ticketInfo').filter({ hasText: 'Reading ' + name }).waitFor();
+      assert.deepEqual(await disabled(), [true, true, true, true, true], 'CX-14: every delivery button is off while ' + name + ' is read');
+      assert.match(await sv.locator('#draftStatus').innerText(), /A new file is loading/);
+      // Even a button switched back on by hand refuses.
+      for (const id of delivery) await sv.locator('#' + id).evaluate((b) => { b.disabled = false; b.click(); });
+      assert.ok(await sv.locator('#sendDialog').evaluate((d) => !d.open), 'CX-14: no confirmation opened');
+      assert.match(await sv.locator('#draftStatus').innerText(), /A new file is loading/);
+      await cp.waitForFunction((n) => !document.querySelector('iframe[title="Customer Survey"]').contentDocument.getElementById('ticketInfo').textContent.startsWith('Reading ' + n), name, { timeout: 10000 });
+      assert.deepEqual(await disabled(), [false, false, false, false, false], 'the buttons come back after ' + name);
+      if (!accepted) {
+        assert.match(await sv.locator('#ticketInfo').innerText(), /slow-rejected\.csv — .*Still using fresh\.xlsx/);
+        assert.ok(await sv.locator('#preview').isVisible(), 'a rejected file keeps the reviewed recipients');
+        assert.doesNotMatch(await sv.locator('#draftStatus').innerText(), /send buttons come back/);
+      } else assert.ok(await sv.locator('#preview').isHidden(), 'an accepted file replaces the old recipients');
+    }
+    cp.off('download', onDownload);
+    assert.equal(downloads, 0, 'CX-14: no draft file was downloaded');
+    assert.deepEqual(await surveyFrame.evaluate(() => [window.__opened, window.__mailto]), [[], []], 'CX-14: no Gmail tab or Outlook message opened');
+
+    // CX-20: an older CSV that fails while a newer one loads never takes back the encoding retry.
+    await sv.locator('#ticketFile').setInputFiles({ name: 'older-1252.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticket ID,Customer Name,Status,Resolved Date,Assigned Group\nINC-O-1,Alex Example,Resolved,2026-12-01 10:00,NCC_EUC slowsig caf\xe9\n', 'latin1') });
+    await cp.waitForTimeout(2000); // the older file is between its fingerprint and its error
+    await sv.locator('#ticketFile').setInputFiles({ name: 'newer-utf8.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticket ID,Customer Name,Status,Resolved Date,Assigned Group\nINC-N-1,Jamie Example,Resolved,2026-12-01 10:00,NCC_EUC\n') });
+    await cp.waitForTimeout(2500); // let any older work finish
+    assert.match(await sv.locator('#ticketInfo').innerText(), /^newer-utf8\.csv · 1 rows/, 'CX-20: the older error does not come back');
+    await sv.locator('#ticketSettings').evaluate((d) => { d.open = true; });
+    await sv.locator('#ticketEncoding').selectOption('windows-1252');
+    await cp.waitForTimeout(300);
+    assert.match(await sv.locator('#ticketInfo').innerText(), /^newer-utf8\.csv · 1 rows/, 'CX-20: the encoding retry uses the newer file');
+    await sv.locator('#ticketEncoding').selectOption('auto');
     assert.deepEqual(cerr, []);
     await cctx.close();
 
@@ -592,7 +653,7 @@ try {
     assert.equal(asked, false, 'CX-12: no leave-page question for an unreadable workbook');
     await lctx.close();
   }
-  ok('Codex findings: unrelated file flagged (CX-9), "Reading …" name settles (CX-11), newest file wins (CX-6, CX-17), same-name different file flagged (CX-5, CX-15), broken Email upload keeps and names the last good file (CX-4), Survey confirmation cancelled by new or rejected data (CX-2, CX-14), encoding retry turns ✓ (CX-16), missing column named (CX-18), unreadable workbook asks nothing on leave (CX-12)');
+  ok('Codex findings: unrelated file flagged (CX-9), "Reading …" name settles (CX-11), newest file wins (CX-6, CX-17), same-name different file flagged (CX-5, CX-15), broken Email upload keeps and names the last good file (CX-4), Survey confirmation cancelled by new or rejected data (CX-2, CX-14), no Survey delivery while a replacement is read (CX-14), encoding retry turns ✓ (CX-16) and stays with the newest file (CX-20), missing column named (CX-18), unreadable workbook asks nothing on leave (CX-12)');
 } finally {
   await browser.close();
   server.close();

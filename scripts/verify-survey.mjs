@@ -183,5 +183,48 @@ try{
   assert.ok(await page.locator('#sendDialog').evaluate(d=>!d.open));
   await page.locator('#forgetSettings').evaluate(b=>b.click());
  }
+ // Codex round 3 (2026-12-17): CX-13 a remembered To address that is a customer from another
+ // day or export, and CX-21 the draft badge after the files load.
+ {
+  page.removeAllListeners('dialog'); // a one-time handler left by the exclude step above
+  await page.locator('#clear').click();await page.locator('#forgetSettings').evaluate(b=>b.click());
+  // The draft is set up before any file is loaded: To holds a customer address.
+  await page.locator('#editDraft').click();await page.locator('#draftLink').fill('https://forms.example.com/r/cx');await page.locator('#draftTo').fill('alex@example.com');await page.locator('#draftDone').click();
+  assert.equal(await page.locator('#draftBadge').textContent(),'Ready','nothing loaded yet: no customer list to check against');
+  const D=`Name,Email\nAlex Example,alex@example.com\nJamie Example,jamie@example.com\n"Example, Robin",Robin Example <ROBIN@example.com>\n`;
+  await page.locator('#directoryFile').setInputFiles({name:'cx3-dir.csv',mimeType:'text/csv',buffer:Buffer.from(D)});await page.waitForFunction(()=>/^cx3-dir\.csv · 3 rows/.test(document.getElementById('directoryInfo').textContent));
+  assert.equal(await page.locator('#draftBadge').textContent(),'Check','CX-21: the badge reacts as soon as the contact list loads');
+  // Only Jamie is in today's tickets; Alex is a customer from another day.
+  const T=`Ticket ID,Customer Name,Status,Resolved Date,Assigned Group\nINC-CX3-1,Jamie Example,Resolved,2026-11-11 10:00,NCC_EUC\nINC-CX3-2,Alex Example,Resolved,2026-11-10 10:00,NCC_EUC\n`;
+  await page.locator('#ticketFile').setInputFiles({name:'cx3.csv',mimeType:'text/csv',buffer:Buffer.from(T)});await page.waitForFunction(()=>/^cx3\.csv · 2 rows/.test(document.getElementById('ticketInfo').textContent));
+  await page.locator('[data-group="NCC_EUC"]').check();assert.equal(await page.locator('#scopeDay').inputValue(),'2026-11-11');
+  await page.locator('#match').click();await page.locator('#review').waitFor();
+  page.once('dialog',d=>d.accept());await page.locator('#confirmUnique:not([disabled])').click();await page.waitForFunction(()=>/ 1 confirmed/.test(document.getElementById('counts').textContent));
+  assert.match(await page.locator('#draftRecipients').textContent(),/^1 recipient in BCC from 1 confirmed ticket\.$/);
+  assert.equal(await page.locator('#draftBadge').textContent(),'Check','CX-21');
+  // CX-13: every delivery method refuses it.
+  let files=0,tabs=0,asked=0;const onDownload=()=>files++,onPopup=()=>tabs++,onDialog=d=>{asked++;d.dismiss().catch(()=>{});};page.on('download',onDownload);page.on('popup',onPopup);page.on('dialog',onDialog);
+  for(const id of ['openOutlook','openGmail','downloadEml','downloadPs1']){
+   await page.locator('#'+id).click();
+   assert.match(await page.locator('#draftStatus').textContent(),/To line has a customer address \(alex@example\.com\)/,'CX-13: '+id);
+   assert.ok(await page.locator('#sendDialog').evaluate(d=>!d.open));
+   if(await page.locator('#draftDialog').evaluate(d=>d.open))await page.locator('#draftClose').click();
+  }
+  // A display-name address in the list ("Name <address>") counts too, whatever its case.
+  await page.locator('#editDraft').click();await page.locator('#draftTo').fill('robin@EXAMPLE.com');
+  assert.match(await page.locator('#draftDialogStatus').textContent(),/customer address \(robin@EXAMPLE\.com\)/);await page.locator('#draftClose').click();
+  page.off('download',onDownload);page.off('popup',onPopup);page.off('dialog',onDialog);assert.equal(files+tabs,0,'nothing was downloaded or opened');assert.equal(asked,0,'no draft question was asked for a refused draft');
+  // Remembered after a reload: the next contact list flags it straight away.
+  await page.reload();assert.equal(await page.locator('#draftTo').inputValue(),'robin@EXAMPLE.com');
+  await page.locator('#directoryFile').setInputFiles({name:'cx3-dir.csv',mimeType:'text/csv',buffer:Buffer.from(D)});await page.waitForFunction(()=>/^cx3-dir\.csv · 3 rows/.test(document.getElementById('directoryInfo').textContent));
+  assert.equal(await page.locator('#draftBadge').textContent(),'Check','CX-13/CX-21 after a reload');
+  // An address outside the contact list (a team mailbox) stays allowed.
+  await page.locator('#ticketFile').setInputFiles({name:'cx3.csv',mimeType:'text/csv',buffer:Buffer.from(T)});await page.waitForFunction(()=>/^cx3\.csv · 2 rows/.test(document.getElementById('ticketInfo').textContent));
+  await page.locator('#match').click();await page.locator('#review').waitFor();page.once('dialog',d=>d.accept());await page.locator('#confirmUnique:not([disabled])').click();await page.waitForFunction(()=>/ 1 confirmed/.test(document.getElementById('counts').textContent));
+  await page.locator('#editDraft').click();await page.locator('#draftTo').fill('servicedesk@example.org');await page.locator('#draftDone').click();
+  assert.equal(await page.locator('#draftBadge').textContent(),'Ready');
+  await page.locator('#openOutlook').click();assert.ok(await page.locator('#sendDialog').evaluate(d=>d.open),'a team mailbox in To is fine');await page.locator('#sendCancel').click();
+  await page.locator('#clear').click();await page.locator('#forgetSettings').evaluate(b=>b.click());
+ }
  console.log('PASS: sample imports, ambiguity, deliberate per-row confirmation, manual search, stale decision clearing, hostile text, invalid emails, Resolved-day and group scope, BCC draft (.eml/.ps1/Gmail, cancel gives no file or tab), remembered settings without customer data, clear/reload, no external requests');
 }finally{await browser.close();}

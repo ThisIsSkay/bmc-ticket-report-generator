@@ -53,6 +53,16 @@ skipped when name parts + email headings are found. Matching stays name-only.
 Tests: survey.checks (parts, middle-name alias, surname first, Name + parts), verify-survey
 (tab-separated parts file maps itself; two-column file shows two choices).
 
+## Codex round 3 — 2026-12-17 (Claude)
+
+CX-13: `directoryEmails()` now returns every address in the loaded contact list's Email
+column (cached per table + column), so a remembered To address that is any customer is
+refused whatever the day, groups or matches. CX-14: `reading`/`busyReading()`/`syncDelivery()`
+keep the five delivery buttons off while a replacement is read; each delivery path also
+refuses. CX-20: the failed-CSV path re-checks the version before writing `rawSources`.
+CX-21: the draft badge is refreshed from `invalidate()` and `render()`. Details and tests:
+docs/merge/HANDOFF.md.
+
 ## Open in Outlook (desktop app) and in-page send dialog — 2026-12-15 (Claude)
 
 Owner: the Classic Outlook .ps1 did not work. Added `mailtoComposeUrl` (lib/draft.mjs)
