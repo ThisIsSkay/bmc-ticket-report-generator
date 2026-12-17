@@ -106,7 +106,6 @@ This timeline is built from the git history (180 commits on `main`) and the proj
   - no "/app/" wording left, and the package renamed (`f322b98`);
   - 13 old branches deleted from GitHub: 10 were fully merged, and 3 held early experiments and alternative versions that were never merged, removed by the owner's decision;
   - leftover local copies and branches removed.
-- **Open source:** the project is released under the MIT License, copyright ThisIsSkay (the owner's choice), so anyone may use and adapt it. SheetJS keeps its own Apache 2.0 license.
 
 ## Who did the work
 
@@ -123,7 +122,6 @@ This timeline is built from the git history (180 commits on `main`) and the proj
 
 - **Live:** BMC Ticket Tools at https://thisisskay.github.io/bmc-ticket-tools/. The legacy pages are at `legacy/whatsapp/`, `legacy/daily-email/` and `legacy/customer-survey/`.
 - **Before every publish:** a 14-step check suite (unit tests, type check, build, golden outputs and browser checks on desktop and phone).
-- **License:** MIT ([LICENSE](LICENSE)); SheetJS under Apache 2.0.
 - **On GitHub:** two branches, `main` and `integration/unified-app`, and two rollback tags, `pre-merge/main-1a74ff4` and `pre-merge/email-3fcc777`.
 
 ## Still open

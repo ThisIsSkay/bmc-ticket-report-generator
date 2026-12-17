@@ -2,7 +2,6 @@
   "name": "bmc-ticket-tools",
   "private": true,
   "version": "1.0.0",
-  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
