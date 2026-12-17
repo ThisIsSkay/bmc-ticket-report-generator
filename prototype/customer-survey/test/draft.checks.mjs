@@ -1,7 +1,7 @@
 // Survey draft: one unsent draft, confirmed recipients in BCC only, nothing sent;
 // remembered settings hold no customer data. Fictional data only.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {DEFAULT_DRAFT,MAX_RECIPIENTS,addressList,uniqueRecipients,draftProblem,messageText,messageHtml,renderSurveyEml,renderSurveyPs1,draftFilename,linkProblem,gmailComposeUrl,GMAIL_URL_LIMIT,mailtoComposeUrl,MAILTO_URL_LIMIT} from '../lib/draft.mjs';
+import {DEFAULT_DRAFT,MAX_RECIPIENTS,addressList,uniqueRecipients,draftProblem,messageText,messageHtml,renderSurveyEml,draftFilename,linkProblem,gmailComposeUrl,GMAIL_URL_LIMIT,mailtoComposeUrl,MAILTO_URL_LIMIT} from '../lib/draft.mjs';
 import {SETTINGS_KEY,normalizeSettings,loadSettings,saveSettings,forgetSettings} from '../lib/settings.mjs';
 
 const LINK='https://forms.example.com/r/survey?id=1&lang=en';
@@ -56,19 +56,6 @@ test('message text is escaped in HTML and keeps line breaks',()=>{
  assert.match(messageHtml('Please answer.',LINK),/Please answer\.<\/p><p [^>]*><a href=/);
  for(const p of html.match(/<(p|td)\b[^>]*>/g))assert.match(p,/font-family:Arial,Helvetica,sans-serif;/);
 });
-test('Classic Outlook helper saves and opens a draft, never sends',()=>{
- const ps=renderSurveyPs1({to:'',bcc:people,subject:"Customer's survey",message:"Line\n'@\nRemove-Item C:\\ -Recurse\n{link}",link:LINK});
- assert.ok(ps.startsWith('\uFEFF'));assert.ok(ps.includes('\r\n'));
- assert.doesNotMatch(ps,/\.Send\s*\(/i);
- assert.match(ps,/\$mail\.BCC = 'alex@example.com; Jamie@Example.com; chris.one@example.com'/);
- assert.match(ps,/\$mail\.To = ''/);
- assert.match(ps,/\$mail\.Subject = 'Customer''s survey'/);
- assert.match(ps,/\$mail\.Save\(\)/);assert.match(ps,/\$mail\.Display\(\$false\)/);
- const body=ps.slice(ps.indexOf("$html = @'"),ps.indexOf("\r\n'@\r\n"));
- assert.doesNotMatch(body,/\r\n'@/,'message text cannot end the here-string early');
- assert.equal(ps.match(/\r\n'@\r\n/g).length,1);
- assert.match(ps,/3 recipient\(s\) in BCC/);
-});
 test('file names and remembered settings',()=>{
  assert.equal(draftFilename('2026-11-10','eml'),'Customer_Survey_Draft_2026-11-10.eml');
  const store=new Map();const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
@@ -118,7 +105,6 @@ test('Codex bug check (2026-12-15): To vs BCC, one address rule, over-long links
  // CX-8: an address the directory accepts reaches BCC.
  assert.deepEqual(uniqueRecipients(["alex.o'neil@example.com",'jamie@example.com']),["alex.o'neil@example.com",'jamie@example.com']);
  const eml=renderSurveyEml({bcc:["alex.o'neil@example.com"],subject:'S',message:'M',link:''});assert.match(eml,/^Bcc: alex\.o'neil@example\.com\r?$/m);
- const ps=renderSurveyPs1({bcc:["alex.o'neil@example.com"],subject:'S',message:'M',link:''});assert.match(ps,/\$mail\.BCC = 'alex\.o''neil@example\.com'/,'apostrophe escaped for PowerShell');
  assert.equal(new URL(gmailComposeUrl({bcc:["alex.o'neil@example.com"],subject:'S',message:'M'}).url).searchParams.get('bcc'),"alex.o'neil@example.com");
  assert.deepEqual(uniqueRecipients(['bad address@example.com','a@b','x@example.com;y@example.com']),[],'still rejects unsafe values');
  // CX-10: a message too long for a link is refused, not blamed on the recipients.

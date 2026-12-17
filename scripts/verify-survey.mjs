@@ -113,7 +113,8 @@ try{
  answer='accept';
  const emlDl=page.waitForEvent('download');await page.locator('#downloadEml').click();const eml=await emlDl;assert.equal(eml.suggestedFilename(),'Customer_Survey_Draft_2026-11-10.eml');
  const emlText=readFileSync(await eml.path(),'utf8');assert.match(emlText,/^X-Unsent: 1\r\n/);assert.match(emlText,/^Bcc: alex@example.com,\r\n jamie@example.com\r\n/m);assert.doesNotMatch(emlText,/^To:/m);assert.match(emlText,/^Subject: How did we do\?$/m);
- const psDl=page.waitForEvent('download');await page.locator('#downloadPs1').click();const ps=readFileSync(await (await psDl).path(),'utf8');assert.match(ps,/\$mail\.BCC = 'alex@example.com; jamie@example.com'/);assert.doesNotMatch(ps,/\.Send\s*\(/i);
+ // 2026-12-17 (owner): the Classic Outlook PowerShell helper is gone; Open in Outlook replaces it.
+ assert.equal(await page.locator('#downloadPs1').count(),0,'no PowerShell helper');
  // Gmail in this browser (2026-12-15): a new unsent compose tab, customers in Bcc only; Cancel opens nothing.
  await page.context().route('https://mail.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>Gmail stub</title>'}));
  const noTab=page.waitForEvent('popup',{timeout:1500}).catch(()=>null);const nativeBefore=dialogs.length;await page.locator('#openGmail').click();
@@ -204,7 +205,7 @@ try{
   assert.equal(await page.locator('#draftBadge').textContent(),'Check','CX-21');
   // CX-13: every delivery method refuses it.
   let files=0,tabs=0,asked=0;const onDownload=()=>files++,onPopup=()=>tabs++,onDialog=d=>{asked++;d.dismiss().catch(()=>{});};page.on('download',onDownload);page.on('popup',onPopup);page.on('dialog',onDialog);
-  for(const id of ['openOutlook','openGmail','downloadEml','downloadPs1']){
+  for(const id of ['openOutlook','openGmail','downloadEml']){
    await page.locator('#'+id).click();
    assert.match(await page.locator('#draftStatus').textContent(),/To line has a customer address \(alex@example\.com\)/,'CX-13: '+id);
    assert.ok(await page.locator('#sendDialog').evaluate(d=>!d.open));
@@ -226,5 +227,5 @@ try{
   await page.locator('#openOutlook').click();assert.ok(await page.locator('#sendDialog').evaluate(d=>d.open),'a team mailbox in To is fine');await page.locator('#sendCancel').click();
   await page.locator('#clear').click();await page.locator('#forgetSettings').evaluate(b=>b.click());
  }
- console.log('PASS: sample imports, ambiguity, deliberate per-row confirmation, manual search, stale decision clearing, hostile text, invalid emails, Resolved-day and group scope, BCC draft (.eml/.ps1/Gmail, cancel gives no file or tab), remembered settings without customer data, clear/reload, no external requests');
+ console.log('PASS: sample imports, ambiguity, deliberate per-row confirmation, manual search, stale decision clearing, hostile text, invalid emails, Resolved-day and group scope, BCC draft (.eml/Gmail/Outlook, no PowerShell helper, cancel gives no file or tab), remembered settings without customer data, clear/reload, no external requests');
 }finally{await browser.close();}

@@ -58,8 +58,7 @@ async function run(target) {
   const clipboard = () => F().evaluate(() => navigator.clipboard.readText());
   const deliver = async (kind) => {
     if (kind === 'eml') await L('#clientChoice').selectOption('new');
-    if (kind === 'ps1') await L('#clientChoice').selectOption('classic');
-    const sel = { copy: '#copyHtml', html: '#downloadHtml', eml: '#downloadEml', ps1: '#downloadClassic', xlsx: '#downloadWorkbook' }[kind];
+    const sel = { copy: '#copyHtml', html: '#downloadHtml', eml: '#downloadEml', xlsx: '#downloadWorkbook' }[kind];
     const before = dialogs.length;
     const dl = page.waitForEvent('download', { timeout: 1500 }).catch(() => null);
     await L(sel).click();
@@ -76,7 +75,8 @@ async function run(target) {
 
   await upload(MIXED);
   // ---- Daily, All contracts: every delivery asks; Cancel produces nothing ----
-  for (const kind of ['copy', 'html', 'eml', 'ps1']) {
+  assert.equal(await L('#downloadClassic').count(), 0, `${target}: no PowerShell helper (removed 2026-12-17)`);
+  for (const kind of ['copy', 'html', 'eml']) {
     answer = 'dismiss'; await setClipboard();
     const r = await deliver(kind);
     assert.match(r.dialog, /Check the customer scope before exporting/, `${target} daily ${kind}: dialog`);
@@ -101,7 +101,7 @@ async function run(target) {
   await pickContracts([]);
   assert.match(await L('#previewScope').innerText(), /No contract selected/);
   assert.equal(await L('#contractWarning').isVisible(), true);
-  for (const kind of ['copy', 'html', 'eml', 'ps1']) {
+  for (const kind of ['copy', 'html', 'eml']) {
     await setClipboard();
     const r = await deliver(kind);
     assert.equal(r.download, null, `${target} empty ${kind}: blocked`);
@@ -115,7 +115,7 @@ async function run(target) {
   for (const mode of ['pending', 'monthly']) {
     await L('#reportContent').selectOption(mode);
     await L('#asAt').fill('2026-11-10'); await L('#asAt').dispatchEvent('change');
-    for (const kind of ['xlsx', 'ps1', 'html']) {
+    for (const kind of ['xlsx', 'html']) {
       answer = 'dismiss';
       const r = await deliver(kind);
       assert.match(r.dialog, /Check the customer scope/, `${target} ${mode} ${kind}: dialog`);

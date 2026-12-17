@@ -154,6 +154,14 @@ byte, except as listed below.
 
 Total: 138 files (132 in Phase 0, plus 6 added in Phase 0.1).
 
+**2026-12-17, intentional change (owner decision):** the Classic Outlook `.ps1`
+download was removed from both tools, so the email group no longer records it.
+The 26 `email/core/*/*.ps1` files and the `ps1` field of all 507 `matrix.json`
+entries were removed; `email/` now has 88 files (112 in total). Verified by
+recording the email group to a separate folder and comparing: no file added,
+every other file byte-identical, and `matrix.json` equal to the old one minus
+its `ps1` fields. Details: HANDOFF.md, "Classic Outlook .ps1 removed".
+
 - **Survey:**
   - CSV import: UTF-8 with quotes and multi-line values, UTF-8 BOM with
     semicolons, UTF-16 LE and BE, Windows-1252 (requested and auto-detected),

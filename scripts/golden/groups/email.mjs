@@ -3,7 +3,8 @@
 // using only the tool's own library modules. Pure Node, no browser.
 //
 // Layout:
-//   email/core/<fixture>/<mode>-<variant>.{html,txt,eml,ps1}  full outputs
+//   email/core/<fixture>/<mode>-<variant>.{html,txt,eml}  full outputs (the Classic Outlook
+//   .ps1 was removed from the tool on 2026-12-17, owner decision)
 //   email/core/<fixture>/<mode>-workbook.json                 .xlsx cell values
 //   email/matrix.json   sha256 of every output for every combination
 //   email/inputs.json   normalised tickets per fixture (CSV and XLSX paths)
@@ -63,7 +64,6 @@ export async function generate({ emailRoot }) {
   const core = await lib('report-core.mjs');
   const { parseXlsx } = await lib('xlsx-lite.mjs');
   const { renderEmail, renderEml, renderPlainText, renderPendingEmail, renderPendingPlainText } = await lib('mail.mjs');
-  const { renderClassicOutlookScript } = await lib('classic-outlook.mjs');
   const { buildPendingView, PENDING_SUBJECT, PENDING_INTRO } = await lib('pending-report.mjs');
   const { contractLabel, generateContractReport, missingContracts } = await lib('contract-scope.mjs');
   const { dayNumber } = await lib('ageing.mjs');
@@ -127,13 +127,12 @@ export async function generate({ emailRoot }) {
     const guards = { exportBlocked: scopeError || null, workbookBlocked: scopeError || workbookError || null, confirm: guard.confirm };
     const blocked = (message) => 'BLOCKED: ' + message;
     if (scopeError) {
-      return { html, txt: blocked(scopeError), eml: blocked(scopeError), ps1: blocked(scopeError), workbook: null, guards };
+      return { html, txt: blocked(scopeError), eml: blocked(scopeError), workbook: null, guards };
     }
     const txt = pending ? renderPendingPlainText(view, emailSettings) : renderPlainText(report, emailSettings, options);
     const eml = renderEml(html, deliverySettings, deliveryDate);
-    if (workbookError) return { html, txt, eml, ps1: blocked(workbookError), workbook: null, guards };
+    if (workbookError) return { html, txt, eml, workbook: null, guards };
     let workbook = null;
-    const attachments = [];
     if (pending) {
       const sheets = workbookSheets(view, settings.showEngineer);
       const bytes = new Uint8Array(buildWorkbook(view, settings.showEngineer, XLSX));
@@ -141,13 +140,8 @@ export async function generate({ emailRoot }) {
       const cells = Object.fromEntries(read.SheetNames.map((name) => [name, XLSX.utils.sheet_to_json(read.Sheets[name], { header: 1, raw: true, defval: null })
         .map((row) => row.map((v) => (v instanceof Date ? { date: v.toISOString() } : v)))]));
       workbook = { sheetNames: read.SheetNames, sheets, cells, types: Object.fromEntries(read.SheetNames.map((name) => [name, Object.fromEntries(Object.entries(read.Sheets[name]).filter(([k]) => !k.startsWith('!')).map(([k, c]) => [k, c.t]))])) };
-      let binary = '';
-      for (const byte of bytes) binary += String.fromCharCode(byte);
-      const base = monthly ? 'BMC_Monthly_Pending_' + String(deliveryDate).replace(/[^a-zA-Z0-9._-]/g, '_') : 'BMC_Outstanding_Tickets';
-      attachments.push({ filename: base + '.xlsx', base64: Buffer.from(binary, 'binary').toString('base64') });
     }
-    const ps1 = renderClassicOutlookScript(html, deliverySettings, deliveryDate, attachments);
-    return { html, txt, eml, ps1, workbook, guards };
+    return { html, txt, eml, workbook, guards };
   }
 
   const files = new Map();
@@ -168,7 +162,6 @@ export async function generate({ emailRoot }) {
           files.set(stem + '.html', out.html);
           files.set(stem + '.txt', out.txt);
           files.set(stem + '.eml', out.eml);
-          files.set(stem + '.ps1', out.ps1);
           if (out.workbook && variant === variants[0]) files.set(`email/core/${fixture}/${mode}-workbook.json`, stableJson(out.workbook));
           record(`core/${fixture}/${mode}/${variant}`, out);
         }

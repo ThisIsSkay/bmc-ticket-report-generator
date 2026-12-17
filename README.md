@@ -192,7 +192,7 @@ The same window also holds the greeting and opening line, an optional header log
 5. **Copy formatted email:** copies the report to paste into any new email (this is the one to use for Gmail).
 6. **Download .html:** keeps a copy of the email as a file.
 
-Classic Outlook also offers a `.ps1` draft helper; New Outlook offers an `.eml` file. If a yellow note says sender details are missing, add them in Email settings or choose a signature.
+New Outlook and Gmail also offer an `.eml` file. If a yellow note says sender details are missing, add them in Email settings or choose a signature.
 
 ![Email preview and export controls with six items marked, above the To, Cc and Subject preview](docs/guide/img/e04-export.jpg)
 
@@ -216,6 +216,7 @@ Set **Report content** to **Monthly pending tickets** for the month-end list of 
 - **Ticket types** and **Raw statuses:** untick "All" to pick some (<kbd>Ctrl</kbd>+click for several).
 - **Assigned groups / teams** and **Email layout** (list order, group by assigned group).
 - **Use weekly ageing setup** fills a ready-made choice. **Save report setup** remembers yours.
+- **Download Excel details** saves the ticket list as an Excel file. Open in Outlook does not attach it: drag the file into the message yourself.
 
 ![Monthly pending tickets options: date, ticket types, statuses and groups](docs/guide/img/e07-monthly-options.jpg)
 
@@ -223,7 +224,7 @@ Set **Report content** to **Monthly pending tickets** for the month-end list of 
 
 #### Step 7 · Outstanding tickets
 
-**Outstanding tickets** lists every open ticket with how many calendar days it has been open, counted from the **Age reference date**. The same type, status and group choices apply.
+**Outstanding tickets** lists every open ticket with how many calendar days it has been open, counted from the **Age reference date**. The same type, status and group choices apply, and **Download Excel details** works the same way.
 
 ![Outstanding tickets options](docs/guide/img/e08-outstanding-options.jpg)
 
@@ -339,12 +340,11 @@ In the next picture: (1) a name guessed from the email address, (2) a ticket wit
 3. **Open in Outlook (desktop app):** the everyday button.
 4. **Open in Gmail:** a new Gmail message in a new tab, for the Gmail account signed in to this browser.
 5. **.eml:** a draft file for New Outlook or Outlook on the web.
-6. **.ps1:** Classic Outlook helper. Right-click → Run with PowerShell.
-7. **Copy BCC addresses:** for any other mail app. Paste into Bcc only.
+6. **Copy BCC addresses:** for any other mail app. Paste into Bcc only.
 
 At most 500 people per email. Long lists (over about 50 for Outlook, about 200 for Gmail) do not fit in one link: the BCC addresses are copied for you to paste into Bcc.
 
-![Confirmed recipients, the BCC count and the five send buttons marked](docs/guide/img/v07-step5.jpg)
+![Confirmed recipients, the BCC count and the four send buttons marked](docs/guide/img/v07-step5.jpg)
 
 #### Step 9 · Confirm, then send from Outlook
 
@@ -388,7 +388,6 @@ Sending works best on the work PC: Open in Outlook needs the Outlook desktop app
 | "Could not decode this CSV" | The CSV was saved by older Windows Excel. | Open **File settings and columns**, choose Windows-1252, or save the file again as CSV UTF-8. |
 | Open in Outlook does nothing | Outlook is not the default email app. | Windows Settings → Apps → Default apps → set Outlook for email. Or use **Copy formatted email** / **Copy BCC addresses**. |
 | The Gmail tab does not open | The browser blocked the pop-up. | Allow pop-ups for this site (icon at the right of the address bar), then press the button again. |
-| `.ps1` window flashes and closes | Your PC blocks PowerShell scripts. | Use **Open in Outlook** instead. |
 | "The To line has a customer address" | A customer would see that address. | Remove it from To, or leave To empty. |
 | Survey send buttons are grey | A new file is still loading. | Wait until it has loaded, then check the recipients again. |
 | A customer shows No match | Their BMC name differs from the contact list. | Search by email in that row, and fix their row in the contact list (First / Last Name as BMC writes it). |

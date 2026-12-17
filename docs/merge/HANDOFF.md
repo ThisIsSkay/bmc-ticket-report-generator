@@ -2,6 +2,51 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## Classic Outlook .ps1 removed — 2026-12-17 (Claude)
+
+Owner: "the download classic outlook draft .ps1 doesnt work, should i remove it?" Codex
+gave a read-only opinion and recommended removing both downloads; the owner chose
+"Remove both". Main reason: company PCs block downloaded scripts, so the helper could not
+run where the tools are used. Codex's notes on the scripts, for the record (not fixed;
+the scripts are gone): PS-01 curly apostrophes broke `psQuote`; PS-02 a failed `.msg`
+save skipped `Display()`; PS-03 `Attachments.Add` ignores the display name for HTML, so
+the attachment got a temp-file name; PS-04 the draft was saved before the attachments
+were added; PS-05 the troubleshooting text claimed more than the script could know.
+
+- Survey: the "Classic Outlook draft helper (.ps1)" button (`#downloadPs1`) and its hint
+  are gone (index.html), as are `renderSurveyPs1` and `psQuote` (lib/draft.mjs);
+  `downloadDraft()` builds only the `.eml`. Send buttons: Open in Outlook (desktop app),
+  Open in Gmail, Download .eml, Copy BCC addresses.
+- Email Reports: "Download Classic Outlook draft (.ps1)" (`#downloadClassic`),
+  `lib/classic-outlook.mjs` and `workbookAttachment()` are gone. Classic Outlook shows
+  Open in Outlook + paste report, Copy formatted email and Download .html (`.eml` stays
+  hidden for Classic, as before). The Classic note says to attach **Download Excel
+  details** yourself for outstanding and monthly reports; that file used to ride along
+  in the script.
+- Tests: the `.ps1` tests are removed; "BUG 6" (commas and new lines become semicolons)
+  now tests the Open in Outlook link (`mailtoUrl`). test:survey 38 pass; test:email 150
+  pass (was 152).
+- Browser checks assert the buttons are absent: verify-survey (`#downloadPs1`),
+  verify-export-scope, verify-outstanding and verify-weekly (`#downloadClassic`).
+  verify-unified's delivery list and the guide script's markers no longer include them.
+- Goldens, intentional change (BASELINE.md has the note): the email group no longer
+  records `.ps1`. Recorded to a separate folder and compared: the 26
+  `email/core/*/*.ps1` files removed, nothing added, every other file byte-identical,
+  `matrix.json` equal to the old one minus the `ps1` field in all 507 entries.
+  `golden:check --skip-visual` passes (survey 4, email 88, storage 2, whatsapp-data 9).
+- Docs: README (Email step 4, Survey step 8 numbering, a troubleshooting row, and a new
+  "attach the Excel yourself" line in the monthly and outstanding steps), both tool
+  READMEs and the survey AGENTS.md.
+- Screenshots retaken: e03, e04, e05, e07b, e08b, v07 and v08 changed (the others were
+  identical apart from JPEG noise and were kept as they were). The page footers in them
+  now show the new repository name too. `scripts/guide/capture.mjs`: without the `.ps1`
+  button the e04 tool bar fits on one row, and marker 2 landed on the "Email client"
+  label; four extra spots (inside the top and bottom corners) are now tried last, so
+  markers that already sat clear keep their place. The script now prints a WARNING when
+  a marker covers visible text (text cut off with "…" does not count), instead of a note
+  only above 200 px².
+- Possible later, not requested: an `.eml` that carries the Excel file as an attachment.
+
 ## New addresses and site name — 2026-12-17 (Claude)
 
 Owner chose "new site name" (old links may stop working): the app moves to the site's main

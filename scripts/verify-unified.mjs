@@ -417,7 +417,10 @@ try {
     await em.locator('#demoBtn').click();
     await em.locator('#result').waitFor({ state: 'visible' });
     assert.ok(await em.locator('#openOutlook').isVisible(), 'Open in Outlook shown for Classic Outlook');
-    assert.match(await em.locator('#clientNote').innerText(), /No script needed/);
+    const classicNote = await em.locator('#clientNote').innerText();
+    assert.match(classicNote, /press Ctrl\+V/);
+    assert.match(classicNote, /attach the downloaded Excel details yourself/);
+    assert.doesNotMatch(classicNote, /PowerShell|\.ps1|script/i, 'no script mentioned (the .ps1 helper was removed on 2026-12-17)');
     await em.locator('#openOutlook').click();
     const frame = op.frames().find((f) => f.url().includes('/daily-email/'));
     await frame.waitForFunction(() => window.__mailto.length === 1);
@@ -588,9 +591,9 @@ try {
     await sv.locator('#editDraft').click();
     await sv.locator('#draftTo').fill('');
     await sv.locator('#draftDone').click();
-    const delivery = ['downloadEml', 'openOutlook', 'openGmail', 'downloadPs1', 'copyBcc'];
+    const delivery = ['downloadEml', 'openOutlook', 'openGmail', 'copyBcc'];
     const disabled = () => sv.locator('#draft .actions button').evaluateAll((list, ids) => ids.map((id) => list.find((b) => b.id === id).disabled), delivery);
-    assert.deepEqual(await disabled(), [false, false, false, false, false]);
+    assert.deepEqual(await disabled(), delivery.map(() => false));
     const surveyFrame = cp.frames().find((f) => f.url().includes('/customer-survey/'));
     let downloads = 0;
     const onDownload = () => downloads++;
@@ -601,14 +604,14 @@ try {
     ]) {
       await sv.locator('#ticketFile').setInputFiles({ name, mimeType: 'text/csv', buffer: text });
       await sv.locator('#ticketInfo').filter({ hasText: 'Reading ' + name }).waitFor();
-      assert.deepEqual(await disabled(), [true, true, true, true, true], 'CX-14: every delivery button is off while ' + name + ' is read');
+      assert.deepEqual(await disabled(), delivery.map(() => true), 'CX-14: every delivery button is off while ' + name + ' is read');
       assert.match(await sv.locator('#draftStatus').innerText(), /A new file is loading/);
       // Even a button switched back on by hand refuses.
       for (const id of delivery) await sv.locator('#' + id).evaluate((b) => { b.disabled = false; b.click(); });
       assert.ok(await sv.locator('#sendDialog').evaluate((d) => !d.open), 'CX-14: no confirmation opened');
       assert.match(await sv.locator('#draftStatus').innerText(), /A new file is loading/);
       await cp.waitForFunction((n) => !document.querySelector('iframe[title="Customer Survey"]').contentDocument.getElementById('ticketInfo').textContent.startsWith('Reading ' + n), name, { timeout: 10000 });
-      assert.deepEqual(await disabled(), [false, false, false, false, false], 'the buttons come back after ' + name);
+      assert.deepEqual(await disabled(), delivery.map(() => false), 'the buttons come back after ' + name);
       if (!accepted) {
         assert.match(await sv.locator('#ticketInfo').innerText(), /slow-rejected\.csv — .*Still using fresh\.xlsx/);
         assert.ok(await sv.locator('#preview').isVisible(), 'a rejected file keeps the reviewed recipients');

@@ -55,7 +55,7 @@ try{
    check(Buffer.from(encoded.replace(/\s/g,''),'base64').toString('utf8')===markup,'EML matches preview');
    check((await page.locator('#previewSubject').textContent()).includes('2026-11-18'),'Dated pending subject');
    await page.selectOption('#clientChoice','classic');
-   const ps=await download('#downloadClassic');check(ps.content.includes(markup),'Classic Outlook contains selected HTML');check(!ps.content.includes('$mail.Send('),'No automatic sending');
+   check(await page.locator('#downloadClassic').count()===0,'No PowerShell helper (removed 2026-12-17)');check(await page.locator('#openOutlook').isVisible(),'Classic Outlook offers Open in Outlook');
   }
   await page.selectOption('#reportContent','daily');check(await html()===daily[variant],`${variant} daily unchanged after mode switch`);
  }

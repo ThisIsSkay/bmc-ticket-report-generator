@@ -4,7 +4,7 @@ import {dayNumber} from './ageing.mjs';
 
 /**
  * Customer-scope safeguard shared by every export path (copy, .html, .eml,
- * Classic Outlook .ps1, Excel) in every report mode, and by the golden harness.
+ * Excel) in every report mode, and by the golden harness.
  * Pure: no DOM, no dialogs. Returns {block, confirm}:
  *  - block: a message; the export must not run.
  *  - confirm: a message to show in a confirmation dialog; the export runs only

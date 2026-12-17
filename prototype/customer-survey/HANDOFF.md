@@ -1,5 +1,13 @@
 # Customer Survey handoff
 
+## Classic Outlook .ps1 removed — 2026-12-17 (Claude)
+
+Owner decision after a Codex review: "Classic Outlook draft helper (.ps1)"
+(`#downloadPs1`), `renderSurveyPs1`, `psQuote` and the `.ps1` test are gone, because company
+PCs block downloaded scripts. Open in Outlook (desktop app) replaces it; `downloadDraft()`
+builds only the `.eml`. verify-survey checks the button is absent. test:survey 38 pass.
+Details: docs/merge/HANDOFF.md.
+
 ## Select by default; company after the name; guessed names proposed — 2026-12-15 (Claude)
 
 Owner (screenshots of a real review, not stored): "names like this the tools should try to

@@ -3,8 +3,9 @@
 Read HANDOFF.md and README.md. Owner rules (2026-11-26): the survey covers tickets
 with status exactly Resolved whose Resolved date is the chosen day (default: latest),
 restricted to explicitly ticked EUC Assigned Group values (2026-12-14); the output is ONE unsent Outlook
-draft (.eml, Classic Outlook .ps1, a mailto: new message in the desktop mail app, or a
-Gmail compose tab opened in this browser — owner, 2026-12-15) with confirmed recipients
+draft (.eml, a mailto: new message in the desktop mail app, or a
+Gmail compose tab opened in this browser — owner, 2026-12-15; the Classic Outlook .ps1
+was removed on 2026-12-17) with confirmed recipients
 in BCC only. Open actions confirm in the in-page #sendDialog, never confirm(). Never
 send, never put customers in To or Cc, no cooldown or other eligibility rules
 without a new owner instruction. Matching uses the name only. A 'Unique proposal'

@@ -49,9 +49,8 @@ To start from a blank file, choose **Download CSV template** (headers
    text is saved in this browser as you type. Step 5 shows a summary with an Edit
    survey draft button; if something is missing when you download, the draft
    window opens at that field. Download the .eml (New Outlook / Outlook on the web: open
-   it and it appears as a draft) or the Classic Outlook .ps1 (Run with PowerShell:
-   it saves the draft in Drafts and opens it; right-click → Run with PowerShell, and if
-   a window flashes and closes your PC blocks scripts), **Open in Outlook (desktop app)**
+   it and it appears as a draft; the Classic Outlook .ps1 helper was removed on
+   2026-12-17 because company PCs block downloaded scripts), **Open in Outlook (desktop app)**
    (no script: a new, unsent message in your default email app with the customers in
    Bcc; over about 50 people the Bcc list is copied for pasting), or **Open in Gmail** (a new, unsent
    Gmail message in a new tab, for the Gmail account signed in to this browser; very

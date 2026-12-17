@@ -1,8 +1,9 @@
 /**
  * Survey email draft (owner instruction, 2026-11-26): ONE unsent draft with the
  * confirmed recipients in BCC, so customers never see each other's addresses.
- * Two forms: an .eml file (X-Unsent) for New Outlook / Outlook on the web, and a
- * PowerShell helper that creates the draft in installed Classic Outlook.
+ * Outputs: an .eml file (X-Unsent) for New Outlook / Outlook on the web, and Gmail and
+ * Outlook (mailto) compose links (below). The Classic Outlook PowerShell helper was
+ * removed on 2026-12-17 (owner): company PCs block downloaded scripts.
  * Nothing here sends mail, calls a network service or stores data.
  */
 import {validEmail} from './match.mjs';
@@ -118,44 +119,6 @@ export function renderSurveyEml({to = '', bcc = [], subject = '', message = '', 
     '--' + boundary + '--',
     '',
   ].join('\r\n');
-}
-
-const psQuote = (value) => "'" + String(value ?? '').replaceAll("'", "''") + "'";
-
-/** Classic Outlook helper: creates and opens an unsent draft. It has no Send call. */
-export function renderSurveyPs1({to = '', bcc = [], subject = '', message = '', link = ''} = {}) {
-  const recipients = uniqueRecipients(bcc);
-  // Inside a single-quoted here-string only a line starting with '@ can end it early.
-  const html = messageHtml(message, link, oneLine(subject)).replace(/\r\n?/g, '\n').replace(/(^|\n)'@/g, '$1&#39;@');
-  const lines = [
-    '# BMC Customer Survey - Classic Outlook draft helper',
-    '# Generated locally. Requires installed Classic Outlook with a configured profile.',
-    '# Creates ONE unsent draft with the survey recipients in BCC and opens it for review.',
-    '# Does not send email, use credentials, download scripts, or call an API.',
-    '$ErrorActionPreference = "Stop"',
-    '$html = @' + "'",
-    html,
-    "'@",
-    'try {',
-    '    $outlook = New-Object -ComObject Outlook.Application',
-    '    $mail = $outlook.CreateItem(0) # 0 = olMailItem',
-    '    $mail.BodyFormat = 2 # 2 = olFormatHTML',
-    '    $mail.To = ' + psQuote(addressList(to).valid.join('; ')),
-    '    $mail.BCC = ' + psQuote(recipients.join('; ')),
-    '    $mail.Subject = ' + psQuote(oneLine(subject)),
-    '    $mail.HTMLBody = $html',
-    '    $mail.Save() # Saves to the Drafts folder of the active Outlook profile',
-    '    $mail.Display($false) # Opens the draft for review; you send it yourself',
-    '    Write-Host ("Unsent survey draft opened in Classic Outlook with ' + recipients.length + ' recipient(s) in BCC.")',
-    '} catch {',
-    '    Write-Host ("Could not create the Classic Outlook draft: " + $_.Exception.Message) -ForegroundColor Red',
-    '    [void] (Read-Host "Press Enter to close")',
-    '    exit 1',
-    '}',
-    '',
-  ];
-  // Windows PowerShell 5.1 needs a UTF-8 BOM to read non-ASCII text.
-  return '﻿' + lines.join('\r\n');
 }
 
 export const draftFilename = (day, extension) => `Customer_Survey_Draft_${String(day || 'undated').replace(/[^0-9A-Za-z-]/g, '_')}.${extension}`;

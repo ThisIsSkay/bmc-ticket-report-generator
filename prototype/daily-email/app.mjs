@@ -7,7 +7,6 @@ import {detectColumns, mandatoryColumns, normalizeTickets, generateReport, avail
 import {parseXlsx} from './lib/xlsx-lite.mjs';
 import {renderEmail, renderEml, renderPlainText, renderPendingEmail, renderPendingPlainText, buildSubject, mailtoUrl} from './lib/mail.mjs';
 import {normalizeSender, normalizeVariant, senderWarning} from './lib/email-themes.mjs';
-import {renderClassicOutlookScript} from './lib/classic-outlook.mjs';
 import {sanitizeSignatureHtml, plainToSignatureHtml, imageFileToDataUrl, signatureImageSize} from './lib/signature-html.mjs';
 import {createDebouncedSaver, normalizeSettings} from './lib/settings-persistence.mjs';
 
@@ -173,7 +172,7 @@ function contractScopeError(){
  return missing.length?'Selected contracts are missing from this export: '+contractLabel(missing)+'. Review the contracts before exporting.':'';
 }
 function filters(){return {reportDate:$('dateInput').value,groupFilter:$('groupFilter').value,contractFilter:contractLabel(state.contracts),excludeEvents:$('eventFilter').value==='exclude'};}
-function updateClientNotes(){const c=$('clientChoice').value;const messages={classic:'Classic Outlook: Open in Outlook + paste report copies the formatted report and opens a new Outlook message with To, Cc, Bcc and the subject filled in; click in the message body and press Ctrl+V. No script needed. The PowerShell helper (.ps1) creates a complete draft but must be run with right-click → Run with PowerShell (double-clicking opens Notepad); if a window flashes and closes, your PC blocks scripts, so use Open in Outlook instead.',new:'New Outlook: Open in Outlook + paste report opens a new message with the recipients and subject (when New Outlook is your default email app); press Ctrl+V in the body. .eml can be opened, but editable draft behaviour may vary.',gmail:'Gmail: use Copy formatted email to paste into a signed-in compose window. .eml is an archive-compatible output, not a Gmail draft.'};$('downloadClassic').hidden=c!=='classic';$('downloadEml').hidden=c==='classic';$('openOutlook').hidden=c==='gmail';text('clientNote',messages[c]||'');}
+function updateClientNotes(){const c=$('clientChoice').value;const messages={classic:'Classic Outlook: Open in Outlook + paste report copies the formatted report and opens a new Outlook message with To, Cc, Bcc and the subject filled in; click in the message body and press Ctrl+V. For outstanding and monthly reports, attach the downloaded Excel details yourself.',new:'New Outlook: Open in Outlook + paste report opens a new message with the recipients and subject (when New Outlook is your default email app); press Ctrl+V in the body. .eml can be opened, but editable draft behaviour may vary.',gmail:'Gmail: use Copy formatted email to paste into a signed-in compose window. .eml is an archive-compatible output, not a Gmail draft.'};$('downloadEml').hidden=c==='classic';$('openOutlook').hidden=c==='gmail';text('clientNote',messages[c]||'');}
 function emailSettings(){return {...state.settings,...(isMonthly()?{pendingIntro:state.settings.monthlyIntro||'Please find below the monthly pending ticket report as at {date}.',reportContent:'monthly'}:{}),signatureId:$('signatureChoice').value,signatures:state.settings.signatures.map(p=>({...p,html:sanitizeSignatureHtml(p.html??plainToSignatureHtml(p.content))}))};}
 function updateSenderWarning(){const message=senderWarning({...state.settings,signatureId:$('signatureChoice').value});$('senderWarning').hidden=!message;text('senderWarning',message);}
 const isPending=()=>['pending','monthly'].includes(state.settings.reportContent);
@@ -264,7 +263,6 @@ function confirmScope(){
  return guard.confirm?confirm(guard.confirm):true;
 }
 function workbookBytes(){if(dayNumber($('asAt').value)===null)throw Error('Choose an age reference date before exporting Excel.');return buildWorkbook(state.pendingView,state.settings.showEngineer,globalThis.XLSX);}
-function workbookAttachment(){const bytes=new Uint8Array(workbookBytes());let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);return {filename:exportBase()+'.xlsx',base64:btoa(binary)};}
 function init(){
  state.contracts=contractsFromSetup(state.settings.reportSetup);fillContracts();
  $('contractFilter').addEventListener('change',event=>{
@@ -329,8 +327,7 @@ function init(){
  $('clientChoice').addEventListener('change',e=>{state.settings.client=e.target.value;storeSettings();updateClientNotes()});
  $('emailVariant').addEventListener('change',e=>{state.settings.emailVariant=normalizeVariant(e.target.value);storeSettings();refreshReport()});
  $('signatureChoice').addEventListener('change',e=>{state.settings.signatureId=e.target.value;storeSettings();refreshReport()});
- $('downloadClassic').addEventListener('click',()=>{if(!state.report||!confirmScope())return;let attachment=[];try{if(isPending())attachment=[workbookAttachment()];}catch(e){toast(e.message);return;}const script=renderClassicOutlookScript(makeEmail(),deliverySettings(),deliveryDate(),attachment);fileDownload(script,`${exportBase()}_Outlook.ps1`,'text/plain;charset=utf-8');toast('Classic Outlook draft helper downloaded. Right-click and Run with PowerShell; no email is sent automatically.');});
- $('downloadEml').addEventListener('click',()=>{if(!state.report||!confirmScope())return;const html=makeEmail(), eml=renderEml(html,deliverySettings(),deliveryDate());fileDownload(eml,`${exportBase()}.eml`,'message/rfc822');toast('EML downloaded; review before sending. For Classic Outlook use the dedicated draft helper instead.')});
+ $('downloadEml').addEventListener('click',()=>{if(!state.report||!confirmScope())return;const html=makeEmail(), eml=renderEml(html,deliverySettings(),deliveryDate());fileDownload(eml,`${exportBase()}.eml`,'message/rfc822');toast('EML downloaded; review before sending. For Classic Outlook, use Open in Outlook + paste report.')});
  $('downloadHtml').addEventListener('click',()=>{if(!state.report||!confirmScope())return;fileDownload(makeEmail(),`${exportBase()}.html`,'text/html;charset=utf-8')});
  $('copyHtml').addEventListener('click',copyEmail);
  // Outlook desktop without a script (owner, 2026-12-15): copy the formatted report, then open

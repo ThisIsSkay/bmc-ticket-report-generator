@@ -36,7 +36,7 @@ const stripNewlines=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
 const rfcHeader = v => /^[\x20-\x7e]*$/.test(stripNewlines(v))?stripNewlines(v):`=?UTF-8?B?${utf8Base64(stripNewlines(v))}?=`;
 export function buildSubject(template,date){return String(template||'Daily BMC Ticket Report - {date}').replaceAll('{date}',date)};
 /**
- * Outlook desktop without a script (owner, 2026-12-15: the Classic Outlook .ps1 did not
+ * Outlook desktop without a script (owner, 2026-12-15: the Classic Outlook .ps1 (removed 2026-12-17) did not
  * work on the owner's PC). A mailto: link opens a NEW, unsent message in the default mail
  * app with To, Cc, Bcc and the subject; the report itself is pasted from the clipboard
  * (mailto cannot carry HTML). Addresses joined with ';', which Classic Outlook accepts.

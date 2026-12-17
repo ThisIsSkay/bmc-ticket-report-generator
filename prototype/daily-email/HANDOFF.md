@@ -1,5 +1,14 @@
 # HANDOFF — email-theme bug-fix effort
 
+## Classic Outlook .ps1 removed — 2026-12-17 (Claude)
+
+Owner decision after a Codex review: "Download Classic Outlook draft (.ps1)"
+(`#downloadClassic`), `lib/classic-outlook.mjs`, `workbookAttachment()` and the `.ps1`
+tests are gone, because company PCs block downloaded scripts. Classic Outlook uses Open in
+Outlook + paste report; for outstanding and monthly reports, attach **Download Excel
+details** yourself. The email goldens no longer record `.ps1` (26 files removed, every
+other file byte-identical). test:email 150 pass. Details: docs/merge/HANDOFF.md.
+
 ## Lists in the daily email — 2026-12-15 (Claude)
 
 Owner: "daily report might need to include pending tickets too ... add options so i can

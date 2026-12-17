@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import {parseCsv, detectColumns, normalizeTickets, generateReport} from '../lib/report-core.mjs';
 import {buildPendingView} from '../lib/pending-report.mjs';
 import {renderEmail, renderEml, renderPendingEmail} from '../lib/mail.mjs';
-import {renderClassicOutlookScript} from '../lib/classic-outlook.mjs';
 
 const png = (w, h) => { const b = Buffer.alloc(24); b.write('IHDR', 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return 'data:image/png;base64,' + b.toString('base64'); };
 const CSV = `Submit Date,Resolved Date,Last Modified Date,Ticket ID,Description,Status,Incident Type,Assigned Engineer,Assigned Group,Contract Number,Priority
@@ -62,7 +61,4 @@ test('the logo travels into the .eml (inline image) and the Classic Outlook draf
   assert.match(eml, /Content-ID: <bmc-signature-1@local\.invalid>/);
   const htmlPart = Buffer.from(eml.split('\r\n\r\n').slice(2).join('\r\n\r\n').split('--')[0].replace(/\r\n/g, ''), 'base64').toString('utf8');
   assert.match(htmlPart, /<img src="cid:bmc-signature-1@local\.invalid" width="120" height="40" alt="Report logo"/);
-  const ps1 = renderClassicOutlookScript(html, settings, '2026-11-10');
-  assert.match(ps1, /src="cid:bmc-signature-1@local\.invalid" width="120" height="40" alt="Report logo"/);
-  assert.match(ps1, /ContentId = 'bmc-signature-1@local\.invalid'/);
 });

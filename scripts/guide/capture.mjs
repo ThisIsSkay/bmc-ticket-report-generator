@@ -56,10 +56,13 @@ async function mark(target, items) {
     const area = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
     function obstaclesIn(scope) {
       const out = [], walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT), range = document.createRange();
+      // the visible part of a text box: text cut off with "…" (overflow) is not on screen
+      const clipOf = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') return toDoc(a.getBoundingClientRect()); } return null; };
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         if (!n.textContent.trim() || n.parentElement?.closest('.gm')) continue;
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width >= 1 && r.height >= 1) out.push(toDoc(r));
+        const c = clipOf(n.parentElement);
+        for (const r of range.getClientRects()) if (r.width >= 1 && r.height >= 1) { const d = toDoc(r); out.push({ ...d, vis: c ? { l: Math.max(d.l, c.l), t: Math.max(d.t, c.t), r: Math.min(d.r, c.r), b: Math.min(d.b, c.b) } : d }); }
       }
       for (const el of scope.querySelectorAll('input,select,textarea,button,summary,img,svg,canvas,iframe,[role=img],[role=combobox]')) { const r = el.getBoundingClientRect(); if (r.width >= 1 && r.height >= 1) out.push(toDoc(r)); }
       return out;
@@ -77,7 +80,9 @@ async function mark(target, items) {
       const obstacles = cache.get(key), others = marks.filter((m) => m.el !== el).map((m) => m.B);
       const bounds = host ? { l: scrollX + 2, t: scrollY + 2, r: scrollX + innerWidth - 2, b: scrollY + innerHeight - 2 } : { l: 2, t: 2, r: doc.clientWidth - 2, b: Math.max(doc.scrollHeight, innerHeight) - 2 };
       const midY = (B.t + B.b) / 2, midX = (B.l + B.r) / 2;
-      const spots = [[B.l - S - G, midY - S / 2], [B.l - S / 2, B.t - S - 2], [B.r + G, midY - S / 2], [B.r - S / 2, B.t - S - 2], [B.l - S - G, B.t], [B.r + G, B.t], [midX - S / 2, B.t - S - 2], [B.l - S / 2, B.b + 2], [B.r - S / 2, B.b + 2], [B.l - S / 2, B.t - S / 2]];
+      const spots = [[B.l - S - G, midY - S / 2], [B.l - S / 2, B.t - S - 2], [B.r + G, midY - S / 2], [B.r - S / 2, B.t - S - 2], [B.l - S - G, B.t], [B.r + G, B.t], [midX - S / 2, B.t - S - 2], [B.l - S / 2, B.b + 2], [B.r - S / 2, B.b + 2], [B.l - S / 2, B.t - S / 2],
+        // tried last, so markers that already sit clear keep their place: inside the top and bottom corners
+        [B.r - S - G, B.t - S - 2], [B.l + G, B.t - S - 2], [B.r - S - G, B.b + 2], [B.l + G, B.b + 2]];
       let best = null, bestCost = Infinity;
       for (const [x0, y0] of spots) {
         const x = Math.min(Math.max(x0, bounds.l), bounds.r - S), y = Math.min(Math.max(y0, bounds.t), bounds.b - S); // past an edge: slide back inside
@@ -90,6 +95,7 @@ async function mark(target, items) {
       }
       placed.push(best);
       window.__markerCost = (window.__markerCost || 0) + bestCost;
+      window.__markerText = (window.__markerText || 0) + obstacles.filter((ob) => ob.vis).reduce((sum, ob) => sum + area(best, ob.vis), 0);
       let ox = 0, oy = 0;
       if (host) { const d = host.getBoundingClientRect(); host.style.overflow = 'visible'; ox = -(d.left + scrollX) - host.clientLeft + host.scrollLeft; oy = -(d.top + scrollY) - host.clientTop + host.scrollTop; }
       const box = document.createElement('div'); box.className = 'gm';
@@ -99,9 +105,10 @@ async function mark(target, items) {
       (host || document.body).append(box, dot);
     }
   }, items);
-  const [cost, missing] = await target.evaluate(() => { const r = [window.__markerCost || 0, window.__markerMissing || 0]; window.__markerCost = 0; window.__markerMissing = 0; return r; });
+  const [cost, missing, onText] = await target.evaluate(() => { const r = [window.__markerCost || 0, window.__markerMissing || 0, window.__markerText || 0]; window.__markerCost = 0; window.__markerMissing = 0; window.__markerText = 0; return r; });
   if (missing) throw new Error(`${missing} marker target(s) not found: the screen changed`);
-  if (cost > 200) console.log(`   note: a marker touches something (${Math.round(cost)} px²): check the picture`);
+  if (onText > 0) console.log(`   WARNING: a marker covers text (${Math.round(onText)} px²): move it (see the spots list)`);
+  else if (cost > 200) console.log(`   note: a marker touches something (${Math.round(cost)} px²): check the picture`);
 }
 const unmark = (target) => target.evaluate(() => document.querySelectorAll('.gm').forEach((e) => e.remove()));
 const shoot = async (page, name, opts = {}) => { await page.waitForTimeout(300); await page.screenshot({ path: OUT + name + '.jpg', type: 'jpeg', quality: 80, ...(opts.clip ? { clip: opts.clip } : {}), ...(opts.fullPage ? { fullPage: true } : {}) }); };
@@ -220,7 +227,7 @@ try {
   });
   await run('v07', async () => {
     await sv.locator('#confirmUnique:not([disabled])').click(); await p.waitForTimeout(500); await scrollTo(sv, '#preview', 12);
-    await mark(sv, [['#confirmed', 1], ['#draftRecipients', 2], ['#openOutlook', 3], ['#openGmail', 4], ['#downloadEml', 5], ['#downloadPs1', 6], ['#copyBcc', 7]]); await shoot(p, 'v07-step5'); await unmark(sv);
+    await mark(sv, [['#confirmed', 1], ['#draftRecipients', 2], ['#openOutlook', 3], ['#openGmail', 4], ['#downloadEml', 5], ['#copyBcc', 6]]); await shoot(p, 'v07-step5'); await unmark(sv);
   });
   await run('v08', async () => { await sv.locator('#openOutlook').click(); await p.waitForTimeout(400); await mark(sv, [['#sendSummary', 1], ['#sendConfirm', 2]]); await shoot(p, 'v08-send'); await unmark(sv); await sv.locator('#sendCancel').click(); });
   await run('v09', async () => {

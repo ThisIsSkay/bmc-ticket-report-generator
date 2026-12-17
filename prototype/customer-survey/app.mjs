@@ -1,7 +1,7 @@
 import {decodeCsv,csvRows,tableFromRows} from './lib/import.mjs';
 import {directory,requestsFromRows,matchBatch,exact} from './lib/match.mjs';
 import {isEucGroup,prepareScope,groupCounts,scopedIndexes,scopeProblem,groupLabel} from './lib/scope.mjs';
-import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,gmailComposeUrl,mailtoComposeUrl,renderSurveyEml,renderSurveyPs1,draftFilename} from './lib/draft.mjs';
+import {uniqueRecipients,draftProblem,MAX_RECIPIENTS,gmailComposeUrl,mailtoComposeUrl,renderSurveyEml,draftFilename} from './lib/draft.mjs';
 import {loadSettings,saveSettings,forgetSettings} from './lib/settings.mjs';
 const $=id=>document.getElementById(id),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields={ticket:{name:['Customer Name','Requester','Requester Name'],ticket:['Ticket ID','Incident ID'],status:['Status'],resolved:['Resolved Date','Resolved Date/Time','Last Resolved Date','Resolved'],group:['Assigned Group','Support Group','Assigned Support Group']},directory:{name:['Name','Display Name','Full Name'],first:['First Name','Given Name','Firstname','First'],middle:['Middle Name','Middlename','Middle'],last:['Last Name','Surname','Family Name','Lastname','Last'],email:['Email','Email Address','Mail','E-mail','E-mail Address','Email 1','E-mail 1','E-mail 1 Address']}};
@@ -27,7 +27,7 @@ const fileSig={ticket:'',directory:''};
 // replacement is read, the five delivery buttons are off: they would still use the old data.
 const reading={ticket:0,directory:0};
 const busyReading=()=>Object.keys(reading).some(kind=>reading[kind]&&reading[kind]===versions[kind]);
-const DELIVERY=['downloadEml','openOutlook','openGmail','downloadPs1','copyBcc'],BUSY_NOTE='A new file is loading. The send buttons come back when it has loaded; then check the recipients again.';
+const DELIVERY=['downloadEml','openOutlook','openGmail','copyBcc'],BUSY_NOTE='A new file is loading. The send buttons come back when it has loaded; then check the recipients again.';
 let beforeBusy=null; // the step 5 note shown before the read started; it comes back afterwards
 function syncDelivery(){
  const busy=busyReading(),status=$('draftStatus');for(const id of DELIVERY)if($(id))$(id).disabled=busy;if(!status)return;
@@ -300,22 +300,23 @@ $('draftDone').onclick=closeDraft;$('draftClose').onclick=closeDraft;
 function draftData(){const rows=results.filter(r=>decisions.get(r.id)?.status==='Confirmed');return {...settings.draft,rows,recipients:uniqueRecipients(rows.map(r=>entries[decisions.get(r.id).entryId].email)),customers:directoryEmails()};}
 function renderDraftStatus(){const d=draftData(),repeated=d.rows.length-d.recipients.length;$('draftRecipients').textContent=`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} in BCC from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'}${repeated?` (${repeated} repeated address${repeated===1?'':'es'} counted once)`:''}.`;}
 function draftNotice(text,error=false){$('draftStatus').textContent=text;$('draftStatus').className=error?'error':'';message(text,error);}
-function downloadDraft(kind){
+function downloadDraft(){
  if(waitForFile())return;
  const d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
  const groups=activeGroups();
  if(!confirm(['Create an unsent survey draft?','',`Tickets resolved on ${scope.day} · Groups: ${groups.map(groupLabel).join(', ')}`,`Recipients in BCC: ${d.recipients.length} (from ${d.rows.length} confirmed tickets)`,`To: ${d.to.trim()||'(empty)'}`,`Subject: ${d.subject.trim()}`,'','Customers will not see each other\'s addresses. Nothing is sent: check the draft in Outlook, then send it yourself.'].join('\n')))return;
- const content=kind==='eml'?renderSurveyEml({...d,bcc:d.recipients}):renderSurveyPs1({...d,bcc:d.recipients});
- const url=URL.createObjectURL(new Blob([content],{type:kind==='eml'?'message/rfc822':'text/plain;charset=utf-8'})),a=document.createElement('a');
- a.href=url;a.download=draftFilename(scope.day,kind);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
- draftNotice(kind==='eml'?'Draft .eml downloaded. Open it, check the BCC line and the message, then send it from Outlook.':'Classic Outlook helper downloaded. Run it with PowerShell; it opens the draft for you to check and send.');
+ const content=renderSurveyEml({...d,bcc:d.recipients});
+ const url=URL.createObjectURL(new Blob([content],{type:'message/rfc822'})),a=document.createElement('a');
+ a.href=url;a.download=draftFilename(scope.day,'eml');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ draftNotice('Draft .eml downloaded. Open it, check the BCC line and the message, then send it from Outlook.');
 }
-$('downloadEml').onclick=()=>downloadDraft('eml');$('downloadPs1').onclick=()=>downloadDraft('ps1');
+$('downloadEml').onclick=()=>downloadDraft();
 // Gmail (owner, 2026-12-15): open a new, unsent Gmail message in this browser; the user presses Send.
 const bccText=(list)=>list.join(', ');
 function copyText(text){try{return navigator.clipboard?.writeText(text)??Promise.reject(Error('no clipboard'));}catch(error){return Promise.reject(error);}}
 // Gmail (owner, 2026-12-15) and Outlook desktop via mailto (owner, 2026-12-15: the .ps1
-// did not work): both open a new, unsent message; the user checks it and presses Send.
+// did not work; it was removed on 2026-12-17): both open a new, unsent message; the user
+// checks it and presses Send.
 const COMPOSE={
  gmail:{build:gmailComposeUrl,app:'Gmail',where:'a new tab',passed:'The recipients, subject and message are passed to Gmail in the link.'},
  outlook:{build:mailtoComposeUrl,app:'your email app',where:'your email app (Classic Outlook if it is your default)',passed:'Your email app (Classic Outlook if it is your default) opens a new message.'},
@@ -328,7 +329,7 @@ function openCompose(kind){
  if(waitForFile())return;
  const c=COMPOSE[kind],d=draftData(),problem=draftProblem(d);if(problem){draftNotice(problem,true);if(d.recipients.length&&d.recipients.length<=MAX_RECIPIENTS)openDraft(fieldFor(problem));return;}
  const g=c.build({...d,bcc:d.recipients}),name=kind==='gmail'?'Gmail':'Outlook';
- if(g.tooLong){draftNotice(`The message is too long to open in ${name} from a link. Shorten the message, or use the .eml or .ps1 draft instead.`,true);return;}
+ if(g.tooLong){draftNotice(`The message is too long to open in ${name} from a link. Shorten the message, or use the .eml draft instead.`,true);return;}
  $('sendDialogTitle').textContent=kind==='gmail'?'Open a new Gmail message in this browser?':'Open a new message in Outlook?';
  const row=(label,value)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;return [dt,dd];};
  $('sendSummary').replaceChildren(...row('Resolved on',scope.day),...row('Groups',activeGroups().map(groupLabel).join(', ')),...row('BCC',`${d.recipients.length} recipient${d.recipients.length===1?'':'s'} (from ${d.rows.length} confirmed ticket${d.rows.length===1?'':'s'})`),...row('To',d.to.trim()||'(empty)'),...row('Subject',d.subject.trim()));

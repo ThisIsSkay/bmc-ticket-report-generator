@@ -1,10 +1,9 @@
 import {buildPendingView,pendingColumns,pendingCaption,normalizeReportContent} from '../lib/pending-report.mjs';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {parseCsv,detectColumns,normalizeTickets,generateReport,dateOnly,mandatoryColumns,updateReportWarnings} from '../lib/report-core.mjs';
-import {renderEmail,renderEml,renderPlainText,renderPendingEmail,renderPendingPlainText} from '../lib/mail.mjs';
+import {renderEmail,renderEml,renderPlainText,renderPendingEmail,renderPendingPlainText,mailtoUrl} from '../lib/mail.mjs';
 import {normalizeSender,normalizeVariant,senderWarning,introSentence,scopeCaption,softBreak} from '../lib/email-themes.mjs';
 import {sanitizeSignatureHtml,signatureEmailHtml,signatureImageSize,MAX_SIGNATURE_IMAGE_WIDTH} from '../lib/signature-html.mjs';
-import {renderClassicOutlookScript} from '../lib/classic-outlook.mjs';
 import {parseXlsx} from '../lib/xlsx-lite.mjs';
 import {createDebouncedSaver,normalizeSettings} from '../lib/settings-persistence.mjs';
 import {spawnSync} from 'node:child_process';
@@ -35,8 +34,6 @@ for(const variant of [undefined,...VARIANTS]){
   assert.match(eml,/Content-Type: image\/png/);
   const imagePart=eml.split('Content-Disposition: inline\r\n\r\n')[1].split('\r\n--')[0].replace(/\s+/g,'');
   assert.equal(imagePart,PNG);
-  const script=renderClassicOutlookScript(html,settings,'2026-11-10');
-  assert.match(script,/src="cid:bmc-signature-1@local\.invalid"/);
  });
 }
 
@@ -133,7 +130,6 @@ test('SIGNATURE IMAGE: pasted/inserted PNG and JPEG logos get explicit sizes and
   assert.ok(Number(img.attrs.height)>0,variant);
   const eml=renderEml(html,settings,'2026-11-10'),body=Buffer.from(eml.split('\r\n\r\n')[2].split('\r\n--')[0].replace(/\s+/g,''),'base64').toString('utf8');
   assert.match(body,/<img src="cid:bmc-signature-1@local\.invalid" alt="Signature image" width="736" height="\d+"/,variant);
-  assert.match(renderClassicOutlookScript(html,settings,'2026-11-10'),/<img src="cid:bmc-signature-1@local\.invalid" alt="Signature image" width="736"/,variant);
  }
  const lib=readFileSync(new URL('../lib/signature-html.mjs',import.meta.url),'utf8'),app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
  assert.match(lib,/Math\.min\(1,maxWidth\/img\.naturalWidth,maxHeight\/img\.naturalHeight\)/);
@@ -482,31 +478,6 @@ test('L4: test fixtures only use reserved example domains',()=>{
  assert.ok(domains.length>5);
  for(const domain of domains)assert.match(domain,/^(example\.(com|net|org)|local\.invalid)$/,domain);
 });
-test('Classic Outlook helper produces an unsent editable draft and Unicode MSG',()=>{
- const settings={to:"team@example.com",cc:"manager@example.com",bcc:"",subject:"Today's BMC – {date}"};
- const script=renderClassicOutlookScript('<html><body><b>Daily report</b></body></html>',settings,'2026-11-10');
- assert.equal(script.charCodeAt(0),0xfeff);
- assert.match(script,/New-Object -ComObject Outlook\.Application/);
- assert.match(script,/\$mail\.HTMLBody = \$html/);
- assert.match(script,/\$mail\.SaveAs\(\$target, 9\)/);
- assert.match(script,/\$mail\.Display\(\$false\)/);
- assert.match(script,/\$mail\.To = 'team@example\.com'/);
- assert.match(script,/\$mail\.Subject = 'Today''s BMC – 2026-11-10'/);
- assert.doesNotMatch(script,/\$mail\.Send\s*\(/);
-});
-test('Classic Outlook helper embeds PNG logo as CID attachment and guards PowerShell string boundary',()=>{
- const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Ol0AAAAASUVORK5CYII=';
- const html='<div>Start\n'+"\'@"+'\nEnd <img src="data:image/png;base64,'+png+'"></div>';
- const script=renderClassicOutlookScript(html,{subject:'BMC {date}'},'2026-11-10');
- assert.match(script,/src="cid:bmc-signature-1@local\.invalid"/);
- assert.match(script,/ContentId = 'bmc-signature-1@local\.invalid'/);
- assert.match(script,/PropertyAccessor\.SetProperty/);
- assert.match(script,/&#39;@\r?\nEnd/);
- assert.match(script,/iVBORw0KGgo/);
- assert.doesNotMatch(script,/\$mail\.Send\s*\(/);
-});
-
-
 /** Minimal in-memory, ZIP STORED XLSX. No real BMC data or binary fixtures. */
 function testZip(entries){
  const locals=[],directories=[];let position=0,centralSize=0;
@@ -587,17 +558,17 @@ test('BUG 5: ambiguous slash dates align with main-app month-first heuristic',()
  assert.equal(dateOnly('2/30/2026'),null);
 });
 
-test('BUG 6: Classic Outlook addresses normalize commas and newlines into semicolons',()=>{
- const script=renderClassicOutlookScript('<div>Hello</div>',{
+test('BUG 6: Outlook addresses normalize commas and newlines into semicolons (Open in Outlook link)',()=>{
+ const {url}=mailtoUrl({
    to:'alice@example.com, bob@example.net\ncarol@example.org',
    cc:'manager@example.com, lead@example.net',
    bcc:'archive@example.com\nquality@example.net',
    subject:'Daily {date}',
  },'2026-11-10');
- assert.match(script,/\$mail\.To = 'alice@example\.com; bob@example\.net; carol@example\.org'/);
- assert.match(script,/\$mail\.CC = 'manager@example\.com; lead@example\.net'/);
- assert.match(script,/\$mail\.BCC = 'archive@example\.com; quality@example\.net'/);
- assert.doesNotMatch(script,/\$mail\.To = '[^\r\n]*, bob/);
+ assert.ok(url.startsWith('mailto:alice%40example.com;bob%40example.net;carol%40example.org?'));
+ assert.match(url,/[?&]cc=manager%40example\.com;lead%40example\.net(&|$)/);
+ assert.match(url,/[?&]bcc=archive%40example\.com;quality%40example\.net(&|$)/);
+ assert.doesNotMatch(url,/%2C|,/);
 });
 
 test('BUG 7: unknown status appears in warning banner without changing outstanding count',()=>{
@@ -806,7 +777,5 @@ for(const variant of VARIANTS)for(const showEngineer of [false,true]){
   assert.match(html,/data:image\/png;base64/);
   const eml=renderEml(html,settings,'uploaded snapshot');
   assert.match(eml,/Subject: Customer outstanding/);assert.match(eml,/Content-ID:/);
-  const script=renderClassicOutlookScript(html,settings,'uploaded snapshot');
-  assert.match(script,/BMC Outstanding Tickets/);assert.match(script,/src="cid:/);assert.doesNotMatch(script,/\.Send\(/);
  });
 }
