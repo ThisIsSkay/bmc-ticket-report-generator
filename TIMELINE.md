@@ -16,7 +16,7 @@ This timeline is built from the git history (180 commits on `main`) and the proj
 | 26 – 27 Nov | Merge plan, safety baseline and the unified app; published to `main` |
 | 14 Dec | Customer Survey made ready for real use; phone layouts |
 | 15 Dec | Claude takes over building and checking; one upload for all three tabs; Codex bug checks |
-| 17 Dec | Last bug fixes, visual guide, app at the main address, repository renamed to `bmc-ticket-tools`, clean-up |
+| 17 Dec | Last bug fixes, visual guide, app at the main address, repository renamed to `bmc-ticket-tools`, clean-up, Classic Outlook `.ps1` removed |
 
 ## September 2026: the WhatsApp report
 
@@ -106,6 +106,8 @@ This timeline is built from the git history (180 commits on `main`) and the proj
   - no "/app/" wording left, and the package renamed (`f322b98`);
   - 13 old branches deleted from GitHub: 10 were fully merged, and 3 held early experiments and alternative versions that were never merged, removed by the owner's decision;
   - leftover local copies and branches removed.
+- **License:** the MIT License was added and withdrawn the same day (`59dadd9`, `8d76aff`). The repository has no license, so others may use the tools only with the owner's written permission.
+- **Classic Outlook `.ps1` removed** from Email Reports and the Survey (`c8b1fe6`). The owner reported that it did not work, and Codex reviewed it and recommended removing it: company PCs block downloaded scripts. **Open in Outlook** replaces it. The golden outputs lost their 26 `.ps1` files on purpose; every other file stayed byte-identical.
 
 ## Who did the work
 
