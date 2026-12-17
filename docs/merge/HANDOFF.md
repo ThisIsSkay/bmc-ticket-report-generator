@@ -15,10 +15,12 @@ address, the three standalone pages move under `/legacy/`, and the repository is
 - `scripts/site-base.mjs`: the site path is `/<repository name>/`, from `GITHUB_REPOSITORY`
   in CI (fallback name for local builds and every browser check), so the rename needs only
   a redeploy. Golden outputs are unchanged (the image golden now loads `legacy/whatsapp/`).
-- Rename: done by the owner in GitHub (Settings → General → Repository name); this session
-  cannot reach the Pages settings or a repository under another name. After the rename:
-  redeploy, set the fallback in `site-base.mjs`, update the absolute links in README.md and
-  the two prototype READMEs (and the daily-email footer link), and check all four addresses.
+- Rename: **done 2026-12-17** by the owner in the browser (this session's and Codex's GitHub
+  integrations both get 403 on repository renames). Links switched in `4af08fa`, deployed
+  under the new name. The site is now https://thisisskay.github.io/bmc-ticket-tools/ with
+  `legacy/whatsapp/`, `legacy/daily-email/` and `legacy/customer-survey/`; every
+  `…/bmc-ticket-report-generator/…` Pages link is dead (accepted by the owner). GitHub
+  redirects the old repository URL for git and the web page.
 
 ## README and visual guide — 2026-12-17 (Claude)
 
