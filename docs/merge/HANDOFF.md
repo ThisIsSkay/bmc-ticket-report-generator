@@ -2,6 +2,23 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## README and visual guide — 2026-12-17 (Claude)
+
+Owner: clean up the root README, put the three standalone tools under Legacy, and put the
+visual guide in the README.
+
+- `README.md` now opens with the app link and the daily routine, then a step-by-step visual
+  guide for all three tabs (getting started, WhatsApp Report, Email Reports, Customer
+  Survey, phone, troubleshooting), then Privacy, **Legacy standalone tools** and developer
+  pointers. The tool sections fold open (`<details>`).
+- Moved unchanged out of the README: the WhatsApp report rules to `docs/whatsapp-report.md`;
+  development, deployment and project structure to `docs/development.md`.
+- Screenshots: `docs/guide/img/*.jpg`, made-up data only, from `scripts/guide/capture.mjs`
+  (+ `fake-data.mjs`). Retake them after a visible UI change; the script stops if a marker
+  target disappears, and the numbered markers must still match the numbered points in the
+  README. Markers are placed where they cover no text.
+- The owner also has a PDF of the guide, kept outside the repository by choice.
+
 ## Codex bug check of `e17accc` — findings and fixes (2026-12-15)
 
 Codex (read-only, fictional data) reported 12 findings; Claude verified each and fixed all
