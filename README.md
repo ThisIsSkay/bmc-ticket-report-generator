@@ -430,5 +430,6 @@ npm run dev        # http://localhost:5173/ (the app) and /legacy/whatsapp/ (old
 
 - Builds, browser checks, deployment and project structure: [docs/development.md](docs/development.md)
 - How the WhatsApp report counts tickets (rules, column mapping, classification, export): [docs/whatsapp-report.md](docs/whatsapp-report.md)
+- How the project got here, from the first commit to today: [TIMELINE.md](TIMELINE.md)
 - Work in progress, decisions and the golden baseline: [docs/merge/](docs/merge/), starting with [HANDOFF.md](docs/merge/HANDOFF.md)
 - The screenshots in this README come from `scripts/guide/capture.mjs` with made-up data: see [README screenshots](docs/development.md#readme-screenshots).
