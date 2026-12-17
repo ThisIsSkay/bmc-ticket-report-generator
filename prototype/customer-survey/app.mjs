@@ -14,7 +14,7 @@ const labels={name:'Name (required)',email:'Email (required)',ticket:'Ticket ID 
 let sources={},results=[],entries=[],decisions=new Map(),chosen=new Map(),searches=new Map(),rawSources={},generation=0,activeWorker=null,cancelMatching=null,page=0,versions={ticket:0,directory:0};
 // Only draft text, group ticks and date order are remembered (lib/settings.mjs); never ticket or customer data.
 const store=(()=>{try{return window.localStorage}catch{return null}})()
-// Read by /app/ for its "Leave this page?" warning (owner, 2026-12-15): true while a file is loaded.
+// Read by the unified app for its "Leave this page?" warning (owner, 2026-12-15): true while a file is loaded.
 window.bmcHasData=()=>Object.values(sources).some(source=>source?.table); // CX-12: a rejected or unreadable file is not loaded data
 let settings=loadSettings(store),scope={prep:null,day:'',meta:[]};
 const remember=()=>saveSettings(store,settings);
@@ -132,7 +132,7 @@ async function importFile(kind,file){
   syncDelivery();
  }
 }
-// /app/ shared upload (owner, 2026-12-15): the shell loads one BMC export into every
+// Unified app shared upload (owner, 2026-12-15): the shell loads one BMC export into every
 // tab through bmcLoadTicketFile and shows each tab's result from these reports.
 // On the standalone page there is no parent, so nothing is sent.
 function reportTicketFile(){

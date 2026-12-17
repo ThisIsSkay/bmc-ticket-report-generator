@@ -1,4 +1,4 @@
-// Browser check for the unified app (/app/) and the unchanged standalone pages.
+// Browser check for the unified app and the unchanged standalone pages.
 //   npm run build:gh-pages && npm run stage:pages
 //   NODE_PATH=<dir containing playwright> node scripts/verify-unified.mjs
 // Serves dist/ itself, blocks every outside request, uses fictional data only.
@@ -52,7 +52,7 @@ const ok = (name) => { checks.push(name); };
   };
 
 try {
-  // ---------- 1. WhatsApp section inside /app/ exports exactly the golden image ----------
+  // ---------- 1. WhatsApp section inside the app exports exactly the golden image ----------
   const fx = visualFixtures().hostile;
   const ctx = await browser.newContext({ viewport: { width: 2000, height: 1300 }, timezoneId: 'Asia/Singapore', locale: 'en-SG', acceptDownloads: true });
   const blocked = [];
@@ -84,9 +84,9 @@ try {
   const jpg = await exportVia(/Save as JPEG/);
   const goldenPng = readFileSync(resolve(root, 'docs/merge/golden/whatsapp/visual/hostile-light.export.png'));
   const goldenJpg = readFileSync(resolve(root, 'docs/merge/golden/whatsapp/visual/hostile-light.export.jpg'));
-  assert.ok(png.equals(goldenPng), 'PNG exported inside /app/ must equal the standalone golden');
-  assert.ok(jpg.equals(goldenJpg), 'JPEG exported inside /app/ must equal the standalone golden');
-  ok('WhatsApp export inside /app/ is byte-identical to the standalone golden (PNG and JPEG)');
+  assert.ok(png.equals(goldenPng), 'PNG exported inside the app must equal the standalone golden');
+  assert.ok(jpg.equals(goldenJpg), 'JPEG exported inside the app must equal the standalone golden');
+  ok('WhatsApp export inside the app is byte-identical to the standalone golden (PNG and JPEG)');
 
   // ---------- 2. Email section: themed frame, working tool, preview untouched ----------
   await page.locator('.tool-tab', { hasText: 'Email Reports' }).click();
@@ -130,7 +130,7 @@ try {
   await survey.locator('#reviewRows tr').first().waitFor();
   const rows = await survey.locator('#reviewRows tr').count();
   assert.equal(rows, 2);
-  assert.equal(await survey.locator('footer').isVisible(), false, 'footer links to separate pages are hidden inside /app/');
+  assert.equal(await survey.locator('footer').isVisible(), false, 'footer links to separate pages are hidden inside the app');
   ok('Survey section: themed, only two selected EUC tickets reach review');
 
   // ---------- 4. Switching keeps state; theme follows everywhere ----------
@@ -187,9 +187,9 @@ try {
   await rootPage.close();
   ok('legacy /legacy/whatsapp/ loads the bundled Figtree and still exports the golden image (PNG and JPEG)');
 
-  assert.deepEqual(blocked, [], 'no outside requests from /app/ or the standalone pages (P0-1: no Google Fonts)');
+  assert.deepEqual(blocked, [], 'no outside requests from the app or the standalone pages (P0-1: no Google Fonts)');
   assert.deepEqual(errors, []);
-  ok('no outside requests from /app/ and no page errors');
+  ok('no outside requests from the app and no page errors');
   await ctx.close();
 
   // ---------- 7. Full or blocked browser storage must not blank the app (B-3) ----------

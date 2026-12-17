@@ -1,4 +1,4 @@
-/* Unified app (/app/) chrome. Everything is scoped to .unified-app so the
+/* Unified app chrome. Everything is scoped to .unified-app so the
    standalone WhatsApp page (index.html) is not affected. Colours come from the
    WhatsApp app's tokens in ../index.css, so light/dark follow automatically. */
 

@@ -1,4 +1,4 @@
-// WhatsApp and Email sections of /app/ on phones (owner, 2026-12-14): every screen
+// WhatsApp and Email sections of the app on phones (owner, 2026-12-14): every screen
 // at 390px (light) and 360px (dark) with touch, checking no sideways scroll, tap
 // targets of at least 44px, 16px fields and readable text. The WhatsApp report saved
 // on a phone must be byte-identical to the desktop golden (the preview is only scaled).
@@ -151,4 +151,4 @@ await browser.close();
 server.close();
 assert.deepEqual(problems, [], 'phone checks');
 if (notes.size) console.log('Notes (existing desktop colours between 3:1 and 4.5:1, unchanged):\n  ' + [...notes].join('\n  '));
-console.log(`PASS: ${checks} phone checks — WhatsApp and Email sections of /app/ at 390px (light) and 360px (dark): fit the screen, 44px targets, 16px fields, contrast, fitted previews, phone export equals the desktop golden`);
+console.log(`PASS: ${checks} phone checks — WhatsApp and Email sections of the app at 390px (light) and 360px (dark): fit the screen, 44px targets, 16px fields, contrast, fitted previews, phone export equals the desktop golden`);

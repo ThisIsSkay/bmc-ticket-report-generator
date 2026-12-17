@@ -1,5 +1,5 @@
 // RD-01 browser acceptance: the customer-scope safeguard on every email export
-// path, in every report mode, on the standalone page and inside /app/.
+// path, in every report mode, on the standalone page and inside the app.
 //   npm run build:gh-pages && npm run stage:pages
 //   NODE_PATH=<dir containing playwright> node scripts/verify-export-scope.mjs
 // Fictional data only (contracts CN-EXAMPLE-A, CN-EXAMPLE-B and blank).
@@ -145,4 +145,4 @@ try {
   await browser.close();
   server.close();
 }
-console.log(`PASS: ${checks} export-scope checks (standalone /daily-email/ and /app/#/email)`);
+console.log(`PASS: ${checks} export-scope checks (standalone /legacy/daily-email/ and the app's #/email)`);

@@ -1,4 +1,4 @@
-// Customer Survey inside /app/ on phones (owner, 2026-12-14): the whole flow by touch with
+// Customer Survey inside the app on phones (owner, 2026-12-14): the whole flow by touch with
 // fictional data on an iPhone-size and a small Android screen (dark), checking no sideways
 // scroll, tap targets of at least 44px, 16px fields, readable text and the BCC-only draft.
 // Matching is by name only, with a two-column Name, Email directory.
@@ -101,7 +101,7 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  await audit('draft');
  const dl=p.waitForEvent('download',{timeout:5000}).catch(()=>null);await S.locator('#downloadEml').tap();const d=await dl;
  const eml=d?readFileSync(await d.path(),'utf8'):'';check(/^Bcc: alex@example.com,\r\n jamie@example.com,\r\n chris.two@example.com\r?$/m.test(eml),`${name}: .eml has the 3 confirmed people in Bcc only`);
- // Gmail (2026-12-15): opens a compose tab from inside the /app/ frame, customers in Bcc only.
+ // Gmail (2026-12-15): opens a compose tab from inside the app's frame, customers in Bcc only.
  await ctx.route('https://mail.google.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>Gmail stub</title>'}));
  const pop=ctx.waitForEvent('page',{timeout:5000}).catch(()=>null);await S.locator('#openGmail').tap();await audit('send dialog');if(OUT)await p.screenshot({path:`${OUT}/pf-${name}-4-send.png`});await S.locator('#sendConfirm').tap();const gtab=await pop;
  const gurl=gtab?new URL(gtab.url()):null;
@@ -110,4 +110,4 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  check(errors.length===0,`${name}: no page errors ${errors.join(' | ')}`);await ctx.close();}
 await b.close();srv.close();
 assert.deepEqual(problems,[],'phone checks');
-console.log('PASS: Customer Survey phone flow in /app/ (390px light, 360px dark): fits, 44px targets, 16px fields, contrast, name-only matching, BCC-only draft');
+console.log('PASS: Customer Survey phone flow in the app (390px light, 360px dark): fits, 44px targets, 16px fields, contrast, name-only matching, BCC-only draft');

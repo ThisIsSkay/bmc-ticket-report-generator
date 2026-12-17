@@ -1,5 +1,5 @@
 /**
- * Fingerprint of a file's contents (Codex CX-15, 2026-12-15). /app/ compares it with what each
+ * Fingerprint of a file's contents (Codex CX-15, 2026-12-15). The unified app compares it with what each
  * section reports, because two different exports can share a name, size and modified time.
  * SHA-256 of the bytes (first 12 bytes, hex); size + modified time if hashing is unavailable.
  * The Email and Survey pages compute the same value with their own copy of this code.

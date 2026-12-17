@@ -1,4 +1,4 @@
-// RD-03 browser check: inside /app/, each section reads the whole populated
+// RD-03 browser check: inside the app, each section reads the whole populated
 // worksheet of a workbook whose fourth sheet claims <dimension ref="A1"/>,
 // next to three empty sheets, exactly as it reads the well-formed copy.
 //   npm run build:gh-pages && npm run stage:pages
@@ -99,5 +99,5 @@ assert.deepEqual(bad.emailCounts, Object.fromEntries(Object.entries(EXPECTED.ema
 assert.equal(bad.surveySheet, POPULATED_SHEET, 'Survey picks the fourth sheet');
 assert.match(bad.surveyInfo, new RegExp(`· ${EXPECTED.dataRows} rows$`), 'Survey reads every row');
 assert.deepEqual(bad, good, 'malformed and well-formed workbooks look the same in every section');
-console.log('PASS: dimension A1 workbook read in full by WhatsApp, Email and Survey inside /app/');
+console.log('PASS: dimension A1 workbook read in full by WhatsApp, Email and Survey inside the app');
 console.log(JSON.stringify(bad));

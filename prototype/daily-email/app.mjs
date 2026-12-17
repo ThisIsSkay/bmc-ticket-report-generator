@@ -17,7 +17,7 @@ const $=id=>document.getElementById(id);
 const CONFIG_KEY='bmc-daily-email-report:settings:v1';
 const DEFAULTS={to:'',cc:'',bcc:'',subject:'Daily BMC Ticket Report – {date}',greeting:'Hi Team,',intro:'Please find below the daily BMC ticket activity report.',client:'classic',reportContent:'daily',showEngineer:false,pendingSubject:PENDING_SUBJECT,pendingIntro:PENDING_INTRO,emailVariant:'A',emailSender:{name:'',title:'',company:'',phone:''},signatureId:'',signatures:[{id:'support',name:'IT Support Team',content:'Best regards,\nIT Support Team'}]};
 const state={contracts:null,file:null,rows:[],tickets:[],mapping:{},date:'',report:null,pendingView:null,settings:loadSettings(),sourceInfo:'',dataErrors:[],dataWarnings:[]};
-// Read by /app/ for its "Leave this page?" warning (owner, 2026-12-15); true once a file is loaded.
+// Read by the unified app for its "Leave this page?" warning (owner, 2026-12-15); true once a file is loaded.
 window.bmcHasData=()=>state.rows.length>0;
 function loadSettings(){try{return normalizeSettings(JSON.parse(localStorage.getItem(CONFIG_KEY)),DEFAULTS);}catch{return normalizeSettings(null,DEFAULTS)}}
 function storeSettings(){try{localStorage.setItem(CONFIG_KEY,JSON.stringify(state.settings));return true;}catch{toast('Cannot save settings: reduce logo size or back up other profiles.');return false;}}
@@ -135,7 +135,7 @@ function importRows(headers,rows,filename,meta){state.file=filename;state.rows=r
 }
 // CX-6 (2026-12-15): only the newest file chosen may load; a slower, older read is dropped.
 let importSeq=0;
-// Fingerprint of the file's contents (CX-15); same rule as /app/ (src/lib/fileSignature.ts).
+// Fingerprint of the file's contents (CX-15); same rule as the unified app (src/lib/fileSignature.ts).
 async function contentSig(file){try{const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));return 'sha256:'+[...hash.slice(0,12)].map(b=>b.toString(16).padStart(2,'0')).join('');}catch{return `${file.size}:${file.lastModified}`;}}
 async function importFile(file){const seq=++importSeq;try{if(!file) return; const name=file.name;let book;
  if(/\.csv$/i.test(name)){const text=await file.text();if(seq!==importSeq)return;book=parseCsv(text);book.name='CSV';book.worksheets=[{name:'CSV',count:book.rows.length}];}
@@ -151,7 +151,7 @@ async function importFile(file){const seq=++importSeq;try{if(!file) return; cons
   state.importError=`Could not read ${file?.name||'the selected file'}: ${reason}${state.file?` The report below still uses ${state.file}.`:''}`;
   toast('Import failed.');reportTicketFile(false,state.importError,file?.name);
   if(state.file)refreshReport();else{$('result').hidden=true;updateReportWarnings($('fileWarning'),[state.importError]);}}}
-// /app/ shared upload (owner, 2026-12-15): the shell loads one BMC export into every tab
+// Unified app shared upload (owner, 2026-12-15): the shell loads one BMC export into every tab
 // and shows each tab's result. On the standalone page there is no parent, so nothing is sent.
 function reportTicketFile(ok,detail,name=state.file){if(window.parent===window)return;try{window.parent.postMessage({type:'bmc-ticket-file',name:name||'',sig:ok?state.fileSig||'':'',ok,detail},location.origin);}catch{}}
 // A File from the parent window is copied into this page first (its ArrayBuffer would belong to the parent).

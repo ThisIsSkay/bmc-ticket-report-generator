@@ -99,4 +99,4 @@ try {
   await browser.close();
   server.close();
 }
-console.log(`PASS: ${checks} ticket order checks (standalone and /app/)`);
+console.log(`PASS: ${checks} ticket order checks (standalone and the app)`);

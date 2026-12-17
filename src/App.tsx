@@ -46,16 +46,16 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
   },
 ]
 
-// Optional props let the unified app (/app/) own the theme for every section.
+// Optional props let the unified app own the theme for every section.
 // The standalone page renders <App /> with no props and behaves exactly as before.
 export interface AppProps {
   theme?: AppTheme
   onThemeChange?: (theme: AppTheme) => void
-  /** /app/ only: told whether a workbook is loaded, for the "Leave this page?" warning. */
+  /** Unified app only: told whether a workbook is loaded, for the "Leave this page?" warning. */
   onDataChange?: (hasData: boolean) => void
-  /** /app/ only: a BMC export chosen once in the tool bar for every section (owner, 2026-12-15). */
+  /** Unified app only: a BMC export chosen once in the tool bar for every section (owner, 2026-12-15). */
   sharedFile?: { file: File; id: number } | null
-  /** /app/ only: the loaded file and whether it worked, for the tool bar's per-tab status. */
+  /** Unified app only: the loaded file and whether it worked, for the tool bar's per-tab status. */
   onFileStatus?: (status: { name: string; ok: boolean; detail: string; sig?: string }) => void
 }
 
@@ -68,11 +68,11 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
   useEffect(() => { onDataChange?.(rows.length > 0) }, [rows.length, onDataChange])
   const [fileName, setFileName] = useState('')
   const [error, setError] = useState('')
-  // Counts every import attempt, so /app/ hears back even when the same file is loaded again.
+  // Counts every import attempt, so the unified app hears back even when the same file is loaded again.
   const [importCount, setImportCount] = useState(0)
   // CX-6 (2026-12-15): only the newest file chosen may load; a slower, older read is dropped.
   const importSeq = useRef(0)
-  // CX-5/CX-15: fingerprint of the loaded file, so /app/ can tell two same-named exports apart.
+  // CX-5/CX-15: fingerprint of the loaded file, so the unified app can tell two same-named exports apart.
   const [fileSig, setFileSig] = useState('')
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>(() => loadColumnMapping())
   const [config, setConfig] = useState<AppConfig>(() => loadConfig())
@@ -152,7 +152,7 @@ export default function App({ theme: controlledTheme, onThemeChange, onDataChang
     }
   }
 
-  // /app/ shared upload: open the file chosen in the tool bar, exactly like this page's own upload.
+  // Unified app shared upload: open the file chosen in the tool bar, exactly like this page's own upload.
   useEffect(() => {
     if (sharedFile) void openFile(sharedFile.file)
   // eslint-disable-next-line react-hooks/exhaustive-deps

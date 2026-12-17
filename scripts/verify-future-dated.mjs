@@ -87,4 +87,4 @@ try {
   await browser.close();
   server.close();
 }
-console.log(`PASS: ${checks} future-dated warning checks (standalone and /app/, light and dark)`);
+console.log(`PASS: ${checks} future-dated warning checks (standalone and the app, light and dark)`);
