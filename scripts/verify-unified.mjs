@@ -12,7 +12,7 @@ import { visualFixtures } from './golden/groups/whatsapp-data.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from './site-base.mjs'; // the site's path on GitHub Pages
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.xlsx': 'application/octet-stream' };
 const req = createRequire(resolve(root, 'package.json'));
 let playwright;
@@ -68,7 +68,7 @@ try {
     'bmc-report:feedback:v1': JSON.stringify({ EUC: 2, System: 0, Network: 1 }),
     'bmc-report:theme:v1': 'light',
   });
-  await page.goto(site + 'app/');
+  await page.goto(site);
   const tabs = page.locator('.tool-tab');
   assert.deepEqual(await tabs.allInnerTexts(), ['WhatsApp Report', 'Email Reports', 'Customer Survey']);
   assert.equal(await page.locator('.tool-tab-active').innerText(), 'WhatsApp Report');
@@ -152,7 +152,7 @@ try {
   ok('one toggle switches the shell, WhatsApp section and both frames to dark; email preview stays white');
 
   // ---------- 5. Reload, deep link and lazy loading ----------
-  await page.goto(site + 'app/#/survey');
+  await page.goto(site + '#/survey');
   await page.reload();
   assert.equal(await page.locator('.tool-tab-active').innerText(), 'Customer Survey');
   assert.equal(await page.locator('.app-shell').count(), 0, 'WhatsApp section is not loaded until opened');
@@ -160,8 +160,8 @@ try {
   await survey2.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
   ok('deep link #/survey opens that section, theme remembered, WhatsApp loaded on demand');
 
-  // ---------- 6. Standalone pages are unchanged ----------
-  for (const [path, color] of [['daily-email/', 'rgb(243, 245, 248)'], ['customer-survey/', 'rgb(243, 246, 250)']]) {
+  // ---------- 6. Legacy standalone pages are unchanged ----------
+  for (const [path, color] of [['legacy/daily-email/', 'rgb(243, 245, 248)'], ['legacy/customer-survey/', 'rgb(243, 246, 250)']]) {
     const p = await ctx.newPage();
     await p.goto(site + path);
     assert.equal(await p.evaluate(() => document.documentElement.classList.contains('bmc-embedded') || !!document.getElementById('bmc-unified-embed-theme')), false);
@@ -171,10 +171,10 @@ try {
   const rootPage = await ctx.newPage();
   rootPage.on('pageerror', (e) => errors.push(e.message));
   await rootPage.clock.setFixedTime(new Date('2026-11-10T10:00:00+08:00'));
-  await rootPage.goto(site);
+  await rootPage.goto(site + 'legacy/whatsapp/');
   assert.equal(await rootPage.locator('.tool-bar').count(), 0, 'live WhatsApp page has no unified tool bar');
   assert.equal(await rootPage.locator('.status-strip .theme-toggle').count(), 1, 'live WhatsApp page keeps its own theme toggle');
-  ok('standalone pages (/, /daily-email/, /customer-survey/) keep their original look');
+  ok('legacy standalone pages (/legacy/whatsapp/, /legacy/daily-email/, /legacy/customer-survey/) keep their original look');
 
   // P0-1 (2026-12-15): Figtree is bundled with the site; the report image is unchanged.
   assert.ok(await rootPage.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 16px Figtree') && [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Figtree' && f.status === 'loaded'); }), 'bundled Figtree loads on /');
@@ -182,10 +182,10 @@ try {
   await rootPage.locator('.report-canvas').waitFor({ state: 'visible', timeout: 20000 });
   await rootPage.evaluate(() => document.fonts.ready);
   const rootExport = async (label) => { const d = rootPage.waitForEvent('download'); await rootPage.getByRole('button', { name: label }).click(); return readFileSync(await (await d).path()); };
-  assert.ok((await rootExport(/Save as PNG/)).equals(goldenPng), 'PNG exported on / must equal the golden');
-  assert.ok((await rootExport(/Save as JPEG/)).equals(goldenJpg), 'JPEG exported on / must equal the golden');
+  assert.ok((await rootExport(/Save as PNG/)).equals(goldenPng), 'PNG exported on /legacy/whatsapp/ must equal the golden');
+  assert.ok((await rootExport(/Save as JPEG/)).equals(goldenJpg), 'JPEG exported on /legacy/whatsapp/ must equal the golden');
   await rootPage.close();
-  ok('standalone / loads the bundled Figtree and still exports the golden image (PNG and JPEG)');
+  ok('legacy /legacy/whatsapp/ loads the bundled Figtree and still exports the golden image (PNG and JPEG)');
 
   assert.deepEqual(blocked, [], 'no outside requests from /app/ or the standalone pages (P0-1: no Google Fonts)');
   assert.deepEqual(errors, []);
@@ -200,7 +200,7 @@ try {
     const serrors = [];
     sp.on('pageerror', (e) => serrors.push(e.message));
     await sp.addInitScript((m) => { if (window !== window.top) return; const fail = () => { throw new DOMException('test ' + m, m === 'full' ? 'QuotaExceededError' : 'SecurityError'); }; Storage.prototype.setItem = fail; if (m === 'blocked') Storage.prototype.getItem = fail; }, mode);
-    await sp.goto(site + 'app/');
+    await sp.goto(site);
     await sp.locator('.app-shell').waitFor({ timeout: 10000 });
     assert.equal(await sp.locator('.tool-bar').count(), 1);
     await sp.locator('.tool-tab', { hasText: 'Customer Survey' }).click();
@@ -215,7 +215,7 @@ try {
     const dctx = await browser.newContext();
     await dctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
     const dp = await dctx.newPage();
-    await dp.goto(site + 'app/#/survey');
+    await dp.goto(site + '#/survey');
     const frame = dp.frameLocator('iframe[title="Customer Survey"]');
     await frame.locator('#ticketSample').waitFor();
     const sf = dp.frames().find((f) => f.url().includes('/customer-survey/'));
@@ -237,7 +237,7 @@ try {
     const rp = await rctx.newPage();
     const rerr = [];
     rp.on('pageerror', (e) => rerr.push(e.message));
-    await rp.goto(site + 'app/#/survey');
+    await rp.goto(site + '#/survey');
     const sv = rp.frameLocator('iframe[title="Customer Survey"]');
     await sv.locator('#ticketSample').waitFor();
     await rp.waitForFunction(() => document.querySelector('iframe[title="Customer Survey"]')?.contentDocument?.getElementById('ticketSample')?.onclick);
@@ -280,7 +280,7 @@ try {
     await pctx.route((u) => !u.href.startsWith(origin) && !u.href.startsWith('data:') && !u.href.startsWith('blob:'), (route) => route.abort());
     const pp = await pctx.newPage();
     for (const route of ['survey', 'email']) {
-      await pp.goto(site + 'app/#/' + route);
+      await pp.goto(site + '#/' + route);
       await pp.locator('iframe.tool-frame-ready').first().waitFor({ timeout: 10000 });
       const m = await pp.evaluate(() => { const f = [...document.querySelectorAll('iframe')].find((x) => x.offsetParent); const r = f.getBoundingClientRect(); return { page: document.documentElement.scrollWidth, frameDoc: f.contentDocument.documentElement.scrollWidth, top: r.top, bottom: r.bottom, bar: document.querySelector('.tool-bar').getBoundingClientRect().height, vh: innerHeight }; });
       assert.equal(m.page, 400, `${route}: no sideways scroll on a phone (${JSON.stringify(m)})`);
@@ -307,7 +307,7 @@ try {
       lp.off('dialog', onDialog);
       return asked && !lp.isClosed();
     };
-    const open = async (route) => { const lp = await lctx.newPage(); lp.on('dialog', (d) => { if (d.type() !== 'beforeunload') d.accept().catch(() => {}); }); await lp.goto(site + 'app/#/' + route); return lp; };
+    const open = async (route) => { const lp = await lctx.newPage(); lp.on('dialog', (d) => { if (d.type() !== 'beforeunload') d.accept().catch(() => {}); }); await lp.goto(site + '#/' + route); return lp; };
     // Nothing loaded: clicking around (tabs, theme) never asks.
     let lp = await open('survey');
     await lp.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
@@ -354,7 +354,7 @@ try {
     const uerr = [];
     up.on('pageerror', (e) => uerr.push(e.message));
     up.on('dialog', (d) => d.accept().catch(() => {}));
-    await up.goto(site + 'app/#/survey'); // Email and WhatsApp are not opened yet: they must load it in the background
+    await up.goto(site + '#/survey'); // Email and WhatsApp are not opened yet: they must load it in the background
     await up.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
     assert.match(await up.locator('.shared-file-status').innerText(), /Once for all three tabs/);
     // Settled = the bar shows this file and no tab is still reading it.
@@ -410,7 +410,7 @@ try {
     });
     const op = await octx.newPage();
     op.on('dialog', (d) => d.accept().catch(() => {}));
-    await op.goto(site + 'app/#/email');
+    await op.goto(site + '#/email');
     const em = op.frameLocator('iframe[title="Email Reports"]');
     await em.locator('#demoBtn').waitFor();
     if (await em.locator('#modal').isVisible()) await em.locator('#modalClose').click();
@@ -468,7 +468,7 @@ try {
     const cerr = [];
     cp.on('pageerror', (e) => cerr.push(e.message));
     cp.on('dialog', (d) => d.accept().catch(() => {}));
-    await cp.goto(site + 'app/#/survey');
+    await cp.goto(site + '#/survey');
     const sv = cp.frameLocator('iframe[title="Customer Survey"]');
     const em = cp.frameLocator('iframe[title="Email Reports"]');
     await sv.locator('#ticketSample').waitFor();
@@ -639,7 +639,7 @@ try {
     const lp = await lctx.newPage();
     let asked = false;
     lp.on('dialog', (d) => { if (d.type() === 'beforeunload') { asked = true; d.dismiss().catch(() => {}); } else d.accept().catch(() => {}); });
-    await lp.goto(site + 'app/#/survey');
+    await lp.goto(site + '#/survey');
     await lp.frameLocator('iframe[title="Customer Survey"]').locator('#ticketSample').waitFor();
     const empty = req('xlsx');
     const emptyBook = empty.utils.book_new();

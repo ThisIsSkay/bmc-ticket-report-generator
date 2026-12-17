@@ -40,9 +40,10 @@ jobs:
       # data, email, storage and survey outputs (docs/merge/BASELINE.md).
       - run: npm run golden:check -- --skip-visual
       - run: npm run build:gh-pages
-      # One checkout publishes every page: the WhatsApp report at the root, the
-      # unified app at /app/, and the two prototypes at /daily-email/ and
-      # /customer-survey/. No other branch is fetched at build time.
+      # One checkout publishes every page: BMC Ticket Tools at the main address,
+      # and the legacy standalone pages at /legacy/whatsapp/, /legacy/daily-email/
+      # and /legacy/customer-survey/. The site path follows the repository's name
+      # (GITHUB_REPOSITORY, scripts/site-base.mjs). No other branch is fetched.
       - name: Stage the email and survey pages
         run: node scripts/stage-pages.mjs
       - uses: actions/upload-pages-artifact@v3

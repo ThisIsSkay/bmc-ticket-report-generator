@@ -13,7 +13,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot, stableJson } from '../lib/util.mjs';
 
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from '../../site-base.mjs'; // the site's path on GitHub Pages
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.xlsx': 'application/octet-stream', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const JPEG_MAX_CHANGED_FRACTION = 0.001; // share of pixels allowed to differ by more than 16 levels
 const JPEG_CHANNEL_TOLERANCE = 16;
@@ -49,7 +49,8 @@ function serve(dir) {
   const server = createServer((req, res) => {
     const url = decodeURIComponent((req.url || '/').split('?')[0]);
     if (!url.startsWith(BASE)) { res.writeHead(404); res.end(); return; }
-    const rel = url.slice(BASE.length) || 'index.html';
+    let rel = url.slice(BASE.length) || 'index.html';
+    if (rel.endsWith('/')) rel += 'index.html'; // a folder address, e.g. legacy/whatsapp/
     const file = resolve(dir, rel);
     if (!(file === dir || file.startsWith(dir + sep))) { res.writeHead(403); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' }); res.end(body); } catch { res.writeHead(404); res.end(); }
@@ -79,7 +80,7 @@ export async function generate({ fixtures }) {
       await page.clock.setFixedTime(new Date(c.now));
       const storage = { ...STORAGE(fixture.teams, fixture.mapping), 'bmc-report:theme:v1': c.theme };
       await page.addInitScript((entries) => { if (!sessionStorage.getItem('golden-seeded')) { localStorage.clear(); for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); sessionStorage.setItem('golden-seeded', '1'); } }, storage);
-      await page.goto(origin + BASE);
+      await page.goto(origin + BASE + 'legacy/whatsapp/'); // the original WhatsApp page
       await page.locator('input[type="file"]').setInputFiles({ name: fixture.fileName, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: fixture.bytes });
       const canvas = page.locator('.report-canvas');
       await canvas.waitFor({ state: 'visible', timeout: 20000 });

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from './site-base.mjs'; // the site's path on GitHub Pages
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 let playwright;
 for (const base of [root, process.env.NODE_PATH, '/opt/node22/lib/node_modules'].filter(Boolean)) { try { playwright = createRequire(resolve(base, 'x.js'))('playwright'); break; } catch { /* next */ } }
@@ -46,7 +46,7 @@ async function run(target) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
   const open = async () => {
-    await page.goto(origin + BASE + (target === 'app' ? 'app/#/email' : 'daily-email/'));
+    await page.goto(origin + BASE + (target === 'app' ? '#/email' : 'legacy/daily-email/'));
     await L('#modal').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
     if (await L('#modalClose').isVisible()) await L('#modalClose').click();
     await L('#fileInput').setInputFiles({ name: 'fictional.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });

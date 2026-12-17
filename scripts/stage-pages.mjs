@@ -2,10 +2,10 @@
 // checkout publishes every page (no other branch is fetched at build time).
 // Run after `npm run build:gh-pages`. Used by CI and for local previews.
 //
-//   dist/                    WhatsApp report (Vite)       — unchanged live page
-//   dist/app/                unified app shell (Vite)     — built by Vite
-//   dist/daily-email/        email reports prototype      — copied here
-//   dist/customer-survey/    customer survey preview      — copied here
+//   dist/                           BMC Ticket Tools (Vite)                 — the main address
+//   dist/legacy/whatsapp/           original WhatsApp report page (Vite)    — built by Vite
+//   dist/legacy/daily-email/        email reports page (also the app's Email tab)    — copied here
+//   dist/legacy/customer-survey/    customer survey page (also the app's Survey tab) — copied here
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,7 @@ const PAGES = {
 
 for (const [page, entries] of Object.entries(PAGES)) {
   const from = resolve(root, 'prototype', page);
-  const to = resolve(dist, page);
+  const to = resolve(dist, 'legacy', page);
   rmSync(to, { recursive: true, force: true });
   for (const entry of entries) {
     const source = resolve(from, entry);
@@ -31,5 +31,5 @@ for (const [page, entries] of Object.entries(PAGES)) {
     mkdirSync(dirname(target), { recursive: true });
     cpSync(source, target, { recursive: true });
   }
-  console.log(`staged ${page}: ${entries.join(', ')}`);
+  console.log(`staged legacy/${page}: ${entries.join(', ')}`);
 }

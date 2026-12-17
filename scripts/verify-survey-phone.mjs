@@ -5,11 +5,12 @@
 //   npm run build:gh-pages && npm run stage:pages
 //   NODE_PATH=<dir containing playwright> node scripts/verify-survey-phone.mjs   (SHOT_DIR=<dir> saves screenshots)
 import assert from 'node:assert/strict';
+import {SITE_BASE} from './site-base.mjs';
 import {createRequire} from 'node:module';import {createServer} from 'node:http';import {readFileSync} from 'node:fs';import {resolve,extname,sep} from 'node:path';import {fileURLToPath} from 'node:url';
 const ROOT=resolve(fileURLToPath(new URL('..',import.meta.url))),OUT=process.env.SHOT_DIR||'';
 let playwright;for(const base of [ROOT,process.env.NODE_PATH,'/opt/node22/lib/node_modules'].filter(Boolean)){try{playwright=createRequire(resolve(base,'x.js'))('playwright');break;}catch{}}
 if(!playwright)throw new Error('Playwright not found; set NODE_PATH.');const {chromium}=playwright;
-const dist=ROOT+'/dist',BASE='/bmc-ticket-report-generator/';const MIME={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.csv':'text/csv'};
+const dist=ROOT+'/dist',BASE=SITE_BASE;const MIME={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.csv':'text/csv'};
 const srv=createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(!u.startsWith(BASE)){r.writeHead(404);r.end();return;}u=u.slice(BASE.length);if(u===''||u.endsWith('/'))u+='index.html';const f=resolve(dist,u);if(!f.startsWith(dist+sep)){r.writeHead(403);r.end();return;}try{r.writeHead(200,{'Content-Type':MIME[extname(f)]||'application/octet-stream'});r.end(readFileSync(f))}catch{r.writeHead(404);r.end()}}).listen(0,'127.0.0.1');
 await new Promise(ok=>srv.once('listening',ok));const origin='http://127.0.0.1:'+srv.address().port;
 const BMC=`Ticket ID,Customer Name,Customer Company,Department,Status,Resolved Date,Assigned Group,Summary
@@ -37,7 +38,7 @@ for(const [name,vp,theme] of [['iphone',{width:390,height:844},'light'],['androi
  await ctx.addInitScript(t=>{if(window===window.top)localStorage.setItem('bmc-report:theme:v1',t)},theme);
  await ctx.route(u=>!u.href.startsWith(origin)&&!u.href.startsWith('data:')&&!u.href.startsWith('blob:'),r=>r.abort());
  const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
- await p.goto(origin+BASE+'app/#/survey');const S=p.frameLocator('iframe[title="Customer Survey"]');await S.locator('#ticketSample').waitFor();
+ await p.goto(origin+BASE+'#/survey');const S=p.frameLocator('iframe[title="Customer Survey"]');await S.locator('#ticketSample').waitFor();
  await p.waitForFunction(()=>document.querySelector('iframe[title="Customer Survey"]')?.contentDocument?.getElementById('chooseTicket')?.onclick);
  const F=p.frames().find(f=>f.url().includes('/customer-survey/'));
  const audit=async(stage)=>{const r=await F.evaluate(()=>{const W=document.documentElement.clientWidth;const small=[],tinyText=[];

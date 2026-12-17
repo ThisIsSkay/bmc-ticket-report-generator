@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from './site-base.mjs'; // the site's path on GitHub Pages
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 let playwright;
 for (const base of [root, process.env.NODE_PATH, '/opt/node22/lib/node_modules'].filter(Boolean)) { try { playwright = createRequire(resolve(base, 'x.js'))('playwright'); break; } catch { /* next */ } }
@@ -51,7 +51,7 @@ async function run(target, scheme) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   if (target === 'app') await page.addInitScript((theme) => { if (window === window.top) localStorage.setItem('bmc-report:theme:v1', theme); }, scheme);
-  await page.goto(origin + BASE + (target === 'app' ? 'app/#/email' : 'daily-email/'));
+  await page.goto(origin + BASE + (target === 'app' ? '#/email' : 'legacy/daily-email/'));
   const L = (s) => (target === 'app' ? page.frameLocator('iframe[title="Email Reports"]').locator(s) : page.locator(s));
   await L('#modal').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   if (await L('#modalClose').isVisible()) await L('#modalClose').click();

@@ -14,7 +14,7 @@ import { dimensionFixtures, worksheetDimension, EXPECTED, POPULATED_SHEET, REPOR
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from './site-base.mjs'; // the site's path on GitHub Pages
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 const XLSX = createRequire(resolve(root, 'package.json'))('xlsx');
 let playwright;
@@ -47,7 +47,7 @@ async function observe(bytes) {
   const seen = {};
 
   // WhatsApp section (the app's own upload and worksheet recommendation).
-  await page.goto(origin + BASE + 'app/#/whatsapp');
+  await page.goto(origin + BASE + '#/whatsapp');
   await page.locator('input[type="file"]').first().setInputFiles(file);
   const rowsValue = page.locator('.status-group', { has: page.locator('.status-label', { hasText: 'Rows' }) }).locator('.status-value');
   await page.waitForFunction(() => [...document.querySelectorAll('.status-group')].some((g) => /Rows/.test(g.textContent) && /\d/.test(g.querySelector('.status-value')?.textContent || '')), null, { timeout: 15000 });

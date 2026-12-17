@@ -4,7 +4,7 @@ A local-only starter project for the **Daily Pivot & Email Report** navigation i
 
 ## Test the prototype
 
-[Open the live Daily / Monthly report prototype](https://thisisskay.github.io/bmc-ticket-report-generator/daily-email/).
+[Open the live Daily / Monthly report prototype](https://thisisskay.github.io/bmc-ticket-report-generator/legacy/daily-email/) (legacy standalone page; the same page is the Email Reports tab of [BMC Ticket Tools](https://thisisskay.github.io/bmc-ticket-report-generator/)).
 
 Choose **Monthly pending tickets** under Report content, upload that day's raw
 export and confirm **Reporting / export date**. This includes older outstanding
@@ -144,7 +144,7 @@ Settings (including images) are stored in browser localStorage and can be backed
 
 ## Phones
 
-Up to 760px wide (also inside `/app/`): tables stack and scroll inside their own
+Up to 760px wide (also inside the app): tables stack and scroll inside their own
 boxes, buttons are at least 44px, form fields use 16px text (no zoom on iPhone),
 the settings window fills the screen, and the email preview shows the whole 800px
 email scaled to the screen width (the generated email is unchanged).

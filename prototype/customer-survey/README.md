@@ -1,6 +1,6 @@
 # Customer Survey — matching preview
 
-[Open the matching preview](https://thisisskay.github.io/bmc-ticket-report-generator/customer-survey/).
+[Open the matching preview](https://thisisskay.github.io/bmc-ticket-report-generator/legacy/customer-survey/) (legacy standalone page; the same page is the Customer Survey tab of [BMC Ticket Tools](https://thisisskay.github.io/bmc-ticket-report-generator/)).
 It picks the tickets resolved on one day, matches their requesters to your
 directory for review, and prepares one unsent Outlook draft with the confirmed
 customers in BCC. It never sends email and keeps no survey history.
@@ -109,7 +109,7 @@ archive; its licence is included. No CDN is used.
 
 ## Phones
 
-On screens up to 760px wide (also inside `/app/`): one column, full-width buttons
+On screens up to 760px wide (also inside the app): one column, full-width buttons
 of at least 44px, 16px form fields (no zoom on iPhone when typing), folded file
 settings, and one card per ticket in the review with the four decisions in a 2×2
 grid. `npm run verify:survey-phone` runs the whole flow by touch on an iPhone-size

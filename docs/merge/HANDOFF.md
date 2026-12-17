@@ -2,6 +2,24 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## New addresses and site name — 2026-12-17 (Claude)
+
+Owner chose "new site name" (old links may stop working): the app moves to the site's main
+address, the three standalone pages move under `/legacy/`, and the repository is renamed
+(example given: `bmc-ticket-tools`).
+
+- Layout: `index.html` (was `app/index.html`) = BMC Ticket Tools at `<site>`;
+  `legacy/whatsapp/index.html` (was `index.html`) = original WhatsApp page; the prototypes
+  are staged to `dist/legacy/daily-email/` and `dist/legacy/customer-survey/`; the app's
+  frames load `./legacy/…`. `/app/`, `/daily-email/` and `/customer-survey/` no longer exist.
+- `scripts/site-base.mjs`: the site path is `/<repository name>/`, from `GITHUB_REPOSITORY`
+  in CI (fallback name for local builds and every browser check), so the rename needs only
+  a redeploy. Golden outputs are unchanged (the image golden now loads `legacy/whatsapp/`).
+- Rename: done by the owner in GitHub (Settings → General → Repository name); this session
+  cannot reach the Pages settings or a repository under another name. After the rename:
+  redeploy, set the fallback in `site-base.mjs`, update the absolute links in README.md and
+  the two prototype READMEs (and the daily-email footer link), and check all four addresses.
+
 ## README and visual guide — 2026-12-17 (Claude)
 
 Owner: clean up the root README, put the three standalone tools under Legacy, and put the

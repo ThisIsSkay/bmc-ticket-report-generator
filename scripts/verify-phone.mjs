@@ -16,7 +16,7 @@ import { visualFixtures } from './golden/groups/whatsapp-data.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from './site-base.mjs'; // the site's path on GitHub Pages
 const OUT = process.env.SHOT_DIR || '';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.csv': 'text/csv', '.svg': 'image/svg+xml', '.png': 'image/png' };
 let playwright;
@@ -89,7 +89,7 @@ for (const [device, vp, theme] of [['iphone', { width: 390, height: 844 }, 'ligh
   const shot = (name) => (OUT ? page.screenshot({ path: `${OUT}/phone-${device}-${name}.png` }) : null);
 
   // ---- WhatsApp ----
-  await page.goto(origin + BASE + 'app/#/whatsapp');
+  await page.goto(origin + BASE + '#/whatsapp');
   await page.locator('.tool-tab').first().waitFor();
   check(await page.evaluate(() => document.documentElement.scrollWidth) === vp.width, `${device} whatsapp: page fits`);
   await audit(page.mainFrame(), vp, `${device} whatsapp upload`);

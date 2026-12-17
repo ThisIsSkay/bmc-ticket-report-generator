@@ -15,7 +15,7 @@ import { contactsWorkbook, exportWorkbook } from './fake-data.mjs';
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const dist = resolve(root, 'dist');
 const OUT = resolve(root, 'docs/guide/img') + sep;
-const BASE = '/bmc-ticket-report-generator/';
+import { SITE_BASE as BASE } from '../site-base.mjs'; // the site's path on GitHub Pages
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.xlsx': 'application/octet-stream', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
 let playwright;
 for (const base of [root, process.env.NODE_PATH, '/opt/node22/lib/node_modules'].filter(Boolean)) { try { playwright = createRequire(resolve(base, 'x.js'))('playwright'); break; } catch { /* next */ } }
@@ -122,7 +122,7 @@ const frameOf = (p, part) => p.frames().find((f) => f.url().includes(part));
 try {
   // ---------- 1. Getting started + WhatsApp Report ----------
   const { ctx, p } = await newApp();
-  await p.goto(site + 'app/');
+  await p.goto(site);
   await p.waitForTimeout(1200);
   await run('s01', async () => { await mark(p, [['.tool-tabs', 1], ['.shared-file', 2], ['.theme-toggle', 3]]); await shoot(p, 's01-open'); await unmark(p); });
   await loadShared(p);
@@ -232,14 +232,14 @@ try {
 
   // ---------- 4. A tab that needs a look ----------
   await run('s03', async () => {
-    const { ctx, p } = await newApp(); await p.goto(site + 'app/#/survey'); await p.waitForTimeout(1000);
+    const { ctx, p } = await newApp(); await p.goto(site + '#/survey'); await p.waitForTimeout(1000);
     await loadShared(p, ROTA);
     await mark(p, [['.tool-tabs', 1], ['.shared-file', 2]]); await shoot(p, 's03-warning', { clip: { x: 0, y: 0, width: 1536, height: 150 } }); await ctx.close();
   });
 
   // ---------- 5. On a phone ----------
   await run('m', async () => {
-    const { ctx, p } = await newApp({ ...devices['iPhone 13'], deviceScaleFactor: 1.5 }); await p.goto(site + 'app/#/survey'); await p.waitForTimeout(1000); await loadShared(p);
+    const { ctx, p } = await newApp({ ...devices['iPhone 13'], deviceScaleFactor: 1.5 }); await p.goto(site + '#/survey'); await p.waitForTimeout(1000); await loadShared(p);
     await shoot(p, 'm01-phone-top');
     const sv = frameOf(p, '/customer-survey/'); await sv.locator('#directoryFile').setInputFiles(CONTACTS); await sv.locator('#directory-email').waitFor({ state: 'attached' }); await p.waitForTimeout(400);
     for (const g of await sv.locator('[data-group]').all()) if (!(await g.isChecked())) await g.check();

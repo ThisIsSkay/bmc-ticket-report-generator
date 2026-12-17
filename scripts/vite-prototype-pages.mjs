@@ -1,11 +1,11 @@
 // Dev server and `vite preview`: serves the email and survey pages at the same paths they are
-// published at (/daily-email/, /customer-survey/), so the unified app's frames
+// published at (/legacy/daily-email/, /legacy/customer-survey/), so the app's frames
 // work under `npm run dev`. Without this, Vite's SPA fallback answers those
-// paths with the WhatsApp page. Production uses scripts/stage-pages.mjs instead.
+// paths with the app's page. Production uses scripts/stage-pages.mjs instead.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 
-const PAGES = { '/daily-email/': 'prototype/daily-email', '/customer-survey/': 'prototype/customer-survey' };
+const PAGES = { '/legacy/daily-email/': 'prototype/daily-email', '/legacy/customer-survey/': 'prototype/customer-survey' };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.csv': 'text/csv; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
@@ -19,7 +19,7 @@ function middleware(server) {
     if (!url.startsWith(base)) return next();
     url = '/' + url.slice(base.length);
     // Bare folder paths (no trailing slash) would hit the SPA fallback; redirect like GitHub Pages does.
-    const bare = ['/app', ...Object.keys(PAGES).map((prefix) => prefix.slice(0, -1))].find((path) => url === path);
+    const bare = ['/legacy/whatsapp', ...Object.keys(PAGES).map((prefix) => prefix.slice(0, -1))].find((path) => url === path);
     if (bare) { res.statusCode = 301; res.setHeader('Location', base + bare.slice(1) + '/'); res.end(); return; }
     const prefix = Object.keys(PAGES).find((p) => url.startsWith(p));
     if (!prefix) return next();
