@@ -2,7 +2,7 @@
 
 One browser app for the daily BMC ticket work: the WhatsApp report image, the daily, monthly and outstanding email reports, and the customer satisfaction survey. Your ticket files never leave the browser.
 
-### [Open BMC Ticket Tools →](https://thisisskay.github.io/bmc-ticket-report-generator/)
+### [Open BMC Ticket Tools →](https://thisisskay.github.io/bmc-ticket-tools/)
 
 Works in Edge or Chrome, on a computer or a phone. Nothing to install.
 
@@ -408,13 +408,13 @@ Sending works best on the work PC: Open in Outlook needs the Outlook desktop app
 
 ## Legacy standalone tools
 
-Before the unified app, each tool had its own page. They now live under `/legacy/`, still work and are kept for reference, but use **[BMC Ticket Tools](https://thisisskay.github.io/bmc-ticket-report-generator/)** for daily work: it has the same three tools plus one shared upload.
+Before the unified app, each tool had its own page. They now live under `/legacy/`, still work and are kept for reference, but use **[BMC Ticket Tools](https://thisisskay.github.io/bmc-ticket-tools/)** for daily work: it has the same three tools plus one shared upload.
 
 | Tool | Standalone page | More information |
 | --- | --- | --- |
-| WhatsApp report (the original NCC dashboard) | [Open](https://thisisskay.github.io/bmc-ticket-report-generator/legacy/whatsapp/) | [How the report counts tickets](docs/whatsapp-report.md) |
-| Daily Pivot & Email Report | [Open](https://thisisskay.github.io/bmc-ticket-report-generator/legacy/daily-email/) | [prototype/daily-email/README.md](prototype/daily-email/README.md) |
-| Customer Survey matching | [Open](https://thisisskay.github.io/bmc-ticket-report-generator/legacy/customer-survey/) | [prototype/customer-survey/README.md](prototype/customer-survey/README.md) |
+| WhatsApp report (the original NCC dashboard) | [Open](https://thisisskay.github.io/bmc-ticket-tools/legacy/whatsapp/) | [How the report counts tickets](docs/whatsapp-report.md) |
+| Daily Pivot & Email Report | [Open](https://thisisskay.github.io/bmc-ticket-tools/legacy/daily-email/) | [prototype/daily-email/README.md](prototype/daily-email/README.md) |
+| Customer Survey matching | [Open](https://thisisskay.github.io/bmc-ticket-tools/legacy/customer-survey/) | [prototype/customer-survey/README.md](prototype/customer-survey/README.md) |
 
 Only these separate pages are legacy. The app's tabs run the same code: the WhatsApp Report tab is the original page's code (`src/`), and its report image is byte-identical to the original page's (checked automatically). The Email Reports and Customer Survey tabs load the `prototype/` pages inside the app. None of that code can be removed.
 

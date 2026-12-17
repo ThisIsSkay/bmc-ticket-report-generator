@@ -19,7 +19,7 @@ For a full local preview of every page, including the email and survey pages ins
 
 ```bash
 npm run build:gh-pages && npm run stage:pages
-npx vite preview --mode github-pages      # then open /bmc-ticket-report-generator/
+npx vite preview --mode github-pages      # then open /bmc-ticket-tools/
 NODE_PATH=<dir containing playwright> npm run verify:unified   # 18 browser checks of the app
 ```
 

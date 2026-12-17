@@ -1,10 +1,10 @@
 # BMC Daily Pivot & Email Report (prototype)
 
-A local-only starter project for the **Daily Pivot & Email Report** navigation item that will sit beneath the existing NCC **Report Dashboard** in [bmc-ticket-report-generator](https://github.com/ThisIsSkay/bmc-ticket-report-generator). This prototype is a standalone proof of concept; it does **not** change the existing report generator. Customer email design is **provisional** until the reference design is approved.
+A local-only starter project for the **Daily Pivot & Email Report** navigation item that will sit beneath the existing NCC **Report Dashboard** in [bmc-ticket-tools](https://github.com/ThisIsSkay/bmc-ticket-tools). This prototype is a standalone proof of concept; it does **not** change the existing report generator. Customer email design is **provisional** until the reference design is approved.
 
 ## Test the prototype
 
-[Open the live Daily / Monthly report prototype](https://thisisskay.github.io/bmc-ticket-report-generator/legacy/daily-email/) (legacy standalone page; the same page is the Email Reports tab of [BMC Ticket Tools](https://thisisskay.github.io/bmc-ticket-report-generator/)).
+[Open the live Daily / Monthly report prototype](https://thisisskay.github.io/bmc-ticket-tools/legacy/daily-email/) (legacy standalone page; the same page is the Email Reports tab of [BMC Ticket Tools](https://thisisskay.github.io/bmc-ticket-tools/)).
 
 Choose **Monthly pending tickets** under Report content, upload that day's raw
 export and confirm **Reporting / export date**. This includes older outstanding

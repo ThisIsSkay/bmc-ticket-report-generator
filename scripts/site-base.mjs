@@ -5,5 +5,5 @@
 // fallback name below; keep it equal to the repository's name.
 const fromCi = (process.env.GITHUB_REPOSITORY || '').split('/')[1];
 
-export const REPO_NAME = fromCi || 'bmc-ticket-report-generator';
+export const REPO_NAME = fromCi || 'bmc-ticket-tools';
 export const SITE_BASE = `/${REPO_NAME}/`;
