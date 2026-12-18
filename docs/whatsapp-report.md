@@ -1,6 +1,6 @@
 # WhatsApp Report: how it works
 
-Reference for the **WhatsApp Report** tab of [BMC Ticket Tools](../README.md), which is also the original standalone page. For a step-by-step guide with screenshots, see [the README](../README.md#2-whatsapp-report).
+Reference for the **WhatsApp Report** tab of [BMC Ticket Tools](../README.md), which is also the original standalone page.
 
 These sections moved here unchanged from the README (December 2026).
 
