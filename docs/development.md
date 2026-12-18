@@ -38,16 +38,16 @@ md5sum vendor/xlsx-0.20.3.tgz
 
 Re-verify that checksum after any future dependency update; the npm registry's `xlsx` package is outdated and is deliberately not used.
 
-### README screenshots
+### Guide screenshots (paused)
 
-The visual guide in the README uses screenshots from `scripts/guide/capture.mjs`. It loads made-up data only (`scripts/guide/fake-data.mjs`) into the built site and writes `docs/guide/img/*.jpg`, with the numbered yellow markers the README refers to. Retake them after a visible change to the app:
+The visual guide was taken out of the README on 2026-12-18 while the tools change (owner). Its last version, with the screenshots in `docs/guide/img/`, is in the git history at `df6e4ec`. To bring it back, restore that README section and retake the screenshots with `scripts/guide/capture.mjs`, which loads made-up data only (`scripts/guide/fake-data.mjs`) into the built site and writes `docs/guide/img/*.jpg`:
 
 ```bash
 npm run build:gh-pages && npm run stage:pages
 NODE_PATH=<dir containing playwright> node scripts/guide/capture.mjs
 ```
 
-The script stops if a marker can no longer find its target. Afterwards, check that the numbers in the pictures still match the numbered points in the README.
+The script stops if a marker can no longer find its target and warns if a marker covers text. Check that the numbers in the pictures still match the numbered points in the text.
 
 
 ## GitHub Pages
@@ -116,9 +116,8 @@ scripts/
   stage-pages.mjs               Copies the prototype pages into dist/legacy/
   site-base.mjs                 The site's path: /<repository name>/
   verify-*.mjs                  Browser checks
-  guide/                        README screenshots (made-up data only)
+  guide/                        Guide screenshots (paused; made-up data only)
 docs/merge/                     Unified app plan, handoff and baseline
-docs/guide/img/                 Screenshots for the README guide (made-up data)
 docs/whatsapp-report.md         How the WhatsApp report counts tickets
 public/
   sample-bmc-export.xlsx        Fictional sample data only

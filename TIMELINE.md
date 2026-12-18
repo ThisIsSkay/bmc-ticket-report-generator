@@ -108,6 +108,7 @@ This timeline is built from the git history (180 commits on `main`) and the proj
   - leftover local copies and branches removed.
 - **License:** the MIT License was added and withdrawn the same day (`59dadd9`, `8d76aff`). The repository has no license, so others may use the tools only with the owner's written permission.
 - **Classic Outlook `.ps1` removed** from Email Reports and the Survey (`c8b1fe6`). The owner reported that it did not work, and Codex reviewed it and recommended removing it: company PCs block downloaded scripts. **Open in Outlook** replaces it. The golden outputs lost their 26 `.ps1` files on purpose; every other file stayed byte-identical.
+- **18 Dec: the README guide is taken out** while the tools change (`df6e4ec` has the last version).
 
 ## Who did the work
 

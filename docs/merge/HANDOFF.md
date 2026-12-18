@@ -2,6 +2,16 @@ BATON: Claude — owner handed over all building and checking on 2026-12-15; wor
 
 # Unified app merge — handoff
 
+## README guide taken out — 2026-12-18 (Claude)
+
+Owner: "Remove the guide at the front first", because the tools may change (the owner may
+be able to export customer email from BMC, for a weekly NCC ageing report). The README now
+has the app link, daily routine, Privacy, Legacy and developer sections only; the
+step-by-step guide, troubleshooting table and `docs/guide/img/` are removed. The last
+version is at `df6e4ec`; `scripts/guide/capture.mjs` stays to retake the screenshots
+(docs/development.md, "Guide screenshots (paused)"). The owner's private Claude guide
+page and PDF are separate and unchanged.
+
 ## Classic Outlook .ps1 removed — 2026-12-17 (Claude)
 
 Owner: "the download classic outlook draft .ps1 doesnt work, should i remove it?" Codex

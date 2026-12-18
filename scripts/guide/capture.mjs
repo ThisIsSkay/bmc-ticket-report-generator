@@ -1,4 +1,5 @@
-// Takes the screenshots for the visual guide in README.md, from the built site with
+// Takes the screenshots for the visual guide (taken out of README.md on 2026-12-18; last
+// version at df6e4ec), from the built site with
 // FICTIONAL data only (scripts/guide/fake-data.mjs). Writes docs/guide/img/*.jpg.
 //   npm run build:gh-pages && npm run stage:pages
 //   NODE_PATH=<dir containing playwright> node scripts/guide/capture.mjs
